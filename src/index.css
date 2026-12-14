@@ -319,7 +319,7 @@ kbd {
   cursor: pointer;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1020px) {
   .nav { background: rgba(7, 5, 20, 0.85); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom-color: var(--border); }
   .nav-inner { height: 64px; }
   .nav-toggle { display: inline-flex; }
@@ -1657,3 +1657,116 @@ input[type='range']:disabled { filter: grayscale(1); }
   background: radial-gradient(ellipse at center, rgba(3, 2, 10, 0) 55%, rgba(3, 2, 10, 0.55) 100%);
 }
 .stage .stage-hud, .stage .overlay { z-index: 5; }
+
+/* ------------------------------ install (PWA) ------------------------------ */
+
+.nav-link.nav-install {
+  border: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.35);
+  background: rgba(0, 229, 255, 0.06);
+  color: var(--cyan);
+  cursor: pointer;
+  line-height: inherit;
+  font-family: inherit;
+}
+.nav-link.nav-install:hover { background: rgba(0, 229, 255, 0.14); color: #fff; }
+.nav-link.nav-install:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+@media (max-width: 1020px) {
+  .nav-link.nav-install { justify-content: center; background: #08182a; }
+}
+
+.install-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+  background: rgba(3, 2, 10, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: install-fade 0.2s ease both;
+}
+@media (min-width: 640px) { .install-backdrop { align-items: center; } }
+.install-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 400px;
+  padding: 28px 24px 22px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(24, 18, 58, 0.98), rgba(12, 9, 32, 0.98));
+  border: 1px solid var(--border-strong);
+  border-radius: 20px;
+  box-shadow: var(--shadow-glow), 0 0 60px -20px rgba(0, 229, 255, 0.35);
+  animation: install-rise 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.install-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  background: rgba(124, 92, 255, 0.1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.install-close:hover { color: var(--text); }
+.install-icon {
+  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--border-strong), 0 0 28px rgba(0, 229, 255, 0.35);
+}
+.install-sheet h2 {
+  margin: 14px 0 6px;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+}
+.install-lead { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+.install-steps {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  text-align: left;
+}
+.install-steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  background: rgba(124, 92, 255, 0.08);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.install-steps svg { vertical-align: -3px; color: var(--cyan); margin: 0 2px; }
+.install-num {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #05040d;
+  background: var(--cyan);
+  border-radius: 50%;
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.55);
+}
+.install-ok { width: 100%; justify-content: center; }
+@keyframes install-fade { from { opacity: 0; } }
+@keyframes install-rise { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) {
+  .install-backdrop, .install-sheet { animation: none; }
+}

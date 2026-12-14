@@ -1,0 +1,90 @@
+import { useSyncExternalStore } from 'react';
+
+/** The browser's install prompt (Chrome, Edge, Samsung Internet, Android). */
+interface InstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+export type InstallMode = 'prompt' | 'ios' | 'none';
+
+let deferred: InstallPromptEvent | null = null;
+let installed = false;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+function standalone() {
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches ||
+    window.matchMedia?.('(display-mode: fullscreen)').matches ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+function isIos() {
+  const ua = navigator.userAgent;
+  return /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
+}
+
+function mode(): InstallMode {
+  if (installed || standalone()) return 'none';
+  if (deferred) return 'prompt';
+  if (isIos()) return 'ios';
+  return 'none';
+}
+
+let snapshot: InstallMode = 'none';
+function refresh() {
+  const next = mode();
+  if (next !== snapshot) {
+    snapshot = next;
+    emit();
+  }
+}
+
+/** Call once at startup, before React renders, so an early install prompt is not missed. */
+export function initInstall() {
+  snapshot = mode();
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferred = e as InstallPromptEvent;
+    refresh();
+  });
+  window.addEventListener('appinstalled', () => {
+    installed = true;
+    deferred = null;
+    refresh();
+  });
+  window.matchMedia?.('(display-mode: standalone)').addEventListener?.('change', refresh);
+}
+
+/** Shows the browser's install dialog. Resolves true if the player accepted. */
+export async function promptInstall(): Promise<boolean> {
+  const e = deferred;
+  if (!e) return false;
+  deferred = null;
+  await e.prompt();
+  const { outcome } = await e.userChoice;
+  if (outcome === 'accepted') installed = true;
+  refresh();
+  return outcome === 'accepted';
+}
+
+export function useInstallMode(): InstallMode {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => snapshot,
+    () => 'none',
+  );
+}
+
+/** Registers the offline service worker (production builds only). */
+export function registerServiceWorker() {
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}

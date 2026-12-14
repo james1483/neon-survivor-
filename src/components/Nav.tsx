@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Gamepad2, Home, Menu, Rocket, Settings as SettingsIcon, Trophy, UserRound, X } from 'lucide-react';
 import { href, type Route } from '../lib/router';
 import { Logo } from './Icons';
+import { InstallButton } from './InstallButton';
 
 const LINKS: { route: Route; label: string; icon: typeof Home }[] = [
   { route: 'home', label: 'Home', icon: Home },
@@ -46,6 +47,7 @@ export function Nav({ route }: { route: Route }) {
               {label}
             </a>
           ))}
+          <InstallButton onDone={() => setOpen(false)} />
         </nav>
       </div>
     </header>
