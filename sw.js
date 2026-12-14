@@ -1,5 +1,5 @@
 /* Neon Survivor service worker: offline play + fast repeat loads. */
-const VERSION = 'mxnw8okn';
+const VERSION = 'mxnwr81s';
 const SHELL = `ns-shell-${VERSION}`;
 const ASSETS = `ns-assets-${VERSION}`;
 const CORE = ['./', 'manifest.webmanifest', 'favicon.svg', 'icon-192.png', 'icon-512.png'];
