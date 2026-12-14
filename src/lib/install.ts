@@ -6,7 +6,22 @@ interface InstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-export type InstallMode = 'prompt' | 'ios' | 'none';
+/** prompt: the browser's own install dialog is ready. manual: show step-by-step help. none: already installed. */
+export type InstallMode = 'prompt' | 'manual' | 'none';
+
+/** Which set of manual install steps fits this browser. */
+export type InstallPlatform =
+  | 'ios-safari'
+  | 'ios-other'
+  | 'android-chrome'
+  | 'android-samsung'
+  | 'android-firefox'
+  | 'desktop-chrome'
+  | 'desktop-edge'
+  | 'mac-safari'
+  | 'desktop-firefox'
+  | 'in-app'
+  | 'other';
 
 let deferred: InstallPromptEvent | null = null;
 let installed = false;
@@ -26,11 +41,25 @@ function isIos() {
   return /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
 }
 
+export function installPlatform(): InstallPlatform {
+  const ua = navigator.userAgent;
+  if (/FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|musical_ly|\bwv\)/i.test(ua)) return 'in-app';
+  if (isIos()) return /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua) ? 'ios-other' : 'ios-safari';
+  if (/Android/i.test(ua)) {
+    if (/SamsungBrowser/i.test(ua)) return 'android-samsung';
+    if (/Firefox/i.test(ua)) return 'android-firefox';
+    return 'android-chrome';
+  }
+  if (/Edg\//.test(ua)) return 'desktop-edge';
+  if (/Firefox\//.test(ua)) return 'desktop-firefox';
+  if (/Chrome\/|Chromium\//.test(ua)) return 'desktop-chrome';
+  if (/Macintosh/.test(ua) && /Safari\//.test(ua)) return 'mac-safari';
+  return 'other';
+}
+
 function mode(): InstallMode {
   if (installed || standalone()) return 'none';
-  if (deferred) return 'prompt';
-  if (isIos()) return 'ios';
-  return 'none';
+  return deferred ? 'prompt' : 'manual';
 }
 
 let snapshot: InstallMode = 'none';
@@ -63,7 +92,12 @@ export async function promptInstall(): Promise<boolean> {
   const e = deferred;
   if (!e) return false;
   deferred = null;
-  await e.prompt();
+  try {
+    await e.prompt();
+  } catch {
+    refresh();
+    return false;
+  }
   const { outcome } = await e.userChoice;
   if (outcome === 'accepted') installed = true;
   refresh();

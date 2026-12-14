@@ -547,7 +547,7 @@ kbd {
 
 .entity-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 16px;
 }
 .entity {
@@ -627,7 +627,7 @@ kbd {
   font-size: 0.9rem;
 }
 .footer-brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 700; letter-spacing: 0.14em; color: var(--text); }
-.footer-links { display: flex; gap: 22px; }
+.footer-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; }
 .footer-links a { text-decoration: none; color: var(--text); padding: 6px 2px; }
 .footer-links a:hover { color: var(--cyan); }
 .footer-copy { color: var(--faint); font-size: 0.8rem; }
@@ -1769,4 +1769,13 @@ input[type='range']:disabled { filter: grayscale(1); }
 @keyframes install-rise { from { opacity: 0; transform: translateY(18px) scale(0.98); } }
 @media (prefers-reduced-motion: reduce) {
   .install-backdrop, .install-sheet { animation: none; }
+}
+.install-note { margin: -8px 0 18px; color: var(--faint); font-size: 0.82rem; line-height: 1.5; }
+.install-sheet { max-height: calc(100dvh - 32px); overflow-y: auto; }
+
+/* very narrow phones (320px) */
+@media (max-width: 360px) {
+  .hangar-tabs button { padding: 0 8px; gap: 6px; }
+  .install-sheet { padding: 24px 16px 18px; }
+  .install-steps li { padding: 10px 12px; gap: 10px; }
 }
