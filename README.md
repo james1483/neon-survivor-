@@ -1,0 +1,45 @@
+# NEON SURVIVOR
+
+A complete arcade survival game website: React + TypeScript + Vite, with a custom HTML5 Canvas engine
+and synthesised Web Audio sound and music. There are no image or audio files to download and no backend.
+
+## Run it locally
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # production build into dist/
+npm run preview    # serve the production build
+```
+
+## Deploy to Vercel (free *.vercel.app domain)
+
+**Option A — GitHub + Vercel dashboard (no terminal needed after the push)**
+1. Create an empty repository on GitHub and push this folder to it.
+2. Go to https://vercel.com/new, sign in with GitHub and click **Import** next to the repository.
+3. Vercel detects Vite automatically (settings are also in `vercel.json`). Click **Deploy**.
+4. Your site will be live at `https://<project-name>.vercel.app`. Every future push redeploys automatically.
+
+**Option B — Vercel CLI**
+```bash
+npm install -g vercel
+vercel login          # opens the browser to authorise
+vercel --prod         # answer the prompts with the defaults
+```
+
+## Project structure
+
+```
+src/
+  game/engine.ts      Game loop, player, enemies, waves, collisions, power-ups, rendering
+  game/config.ts      Balance: difficulty levels, enemy stats, power-ups, wave timing
+  game/audio.ts       Synthesised sound effects and procedural music
+  lib/storage.ts      Settings, leaderboard, personal best (localStorage)
+  lib/router.ts       Hash routes: #play, #leaderboard, #game-settings
+  pages/              Home, Play (HUD + overlays), Leaderboard, Settings
+  components/         Nav/footer, animated background, touch controls, icons, toggles
+  index.css           The whole design system
+```
+
+Easy tweaks: change enemy speed/health/score in `src/game/config.ts`, wave length (`WAVE_DURATION`),
+colours in the `:root` block of `src/index.css`, and homepage text in `src/pages/Home.tsx`.

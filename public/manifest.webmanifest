@@ -1,0 +1,15 @@
+{
+  "name": "Neon Survivor",
+  "short_name": "Neon Survivor",
+  "description": "A free neon arcade survival game.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#05040d",
+  "theme_color": "#05040d",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
