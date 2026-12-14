@@ -13,7 +13,7 @@ const FEATURES = [
   { icon: Coins, title: 'Earn credits, buy upgrades', text: 'Every run pays out credits. Spend them on permanent upgrades: more health, faster fire, longer reach and more.' },
   { icon: Music, title: 'Live synthwave soundtrack', text: 'Music and sound effects are synthesised in real time and intensify as the waves climb.' },
   { icon: Smartphone, title: 'Plays on any device', text: 'Keyboard on desktop, a virtual joystick and dash button on phones and tablets.' },
-  { icon: Trophy, title: 'Leaderboard & records', text: 'Your personal best and top runs are saved on your device, with four difficulty levels.' },
+  { icon: Trophy, title: 'Leaderboard & records', text: 'Compete on a world leaderboard, see who is number one, and keep your personal best — across four difficulty levels.' },
 ];
 
 export default function Home() {

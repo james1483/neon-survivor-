@@ -43,3 +43,8 @@ src/
 
 Easy tweaks: change enemy speed/health/score in `src/game/config.ts`, wave length (`WAVE_DURATION`),
 colours in the `:root` block of `src/index.css`, and homepage text in `src/pages/Home.tsx`.
+
+## World leaderboard
+Scores are stored in a Supabase project (table `world_scores`). The browser reads it with the public
+publishable key in `src/lib/world.ts`; new scores can only be added through the checked `submit_score`
+database function (name/score/time sanity checks + 15s rate limit per device). No one can edit or delete scores from the site.

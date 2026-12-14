@@ -1,3 +1,4 @@
+import { submitWorldScore } from '../lib/world';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
@@ -85,6 +86,7 @@ export default function Play() {
           onHud: setHud,
           onGameOver: (result) => {
             const record = recordRun(result);
+            void submitWorldScore(record.entry.name, result);
             setOutcome({ result, record });
             setNameDraft(record.entry.name);
             setNameSaved(false);
