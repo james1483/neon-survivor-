@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Coins, Heart, Magnet, Play, Rocket, Shield, ShieldCheck, Target, Zap } from 'lucide-react';
+import { Coins, Crosshair, Heart, Magnet, Play, Rocket, Shield, ShieldCheck, Target, Zap } from 'lucide-react';
 import { audio } from '../game/audio';
 import { UPGRADES, UPGRADE_IDS, upgradeCost, type UpgradeId } from '../game/upgrades';
 import { formatNumber } from '../lib/format';
@@ -15,6 +15,7 @@ const ICONS: Record<UpgradeId, typeof Heart> = {
   armor: Shield,
   shield: ShieldCheck,
   greed: Coins,
+  arsenal: Crosshair,
 };
 
 export default function Shop() {

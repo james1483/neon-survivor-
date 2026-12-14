@@ -1,4 +1,4 @@
-export type UpgradeId = 'hull' | 'rate' | 'engine' | 'dash' | 'magnet' | 'armor' | 'shield' | 'greed';
+export type UpgradeId = 'hull' | 'rate' | 'engine' | 'dash' | 'magnet' | 'armor' | 'shield' | 'greed' | 'arsenal';
 
 export interface UpgradeConfig {
   name: string;
@@ -52,6 +52,11 @@ export const UPGRADES: Record<UpgradeId, UpgradeConfig> = {
     max: 8, baseCost: 120, growth: 1.5, color: '#ffffff',
     effect: (l) => `+${l * 15}% credits earned`,
   },
+  arsenal: {
+    name: 'Weapon Cache', description: 'Special weapons stay active longer once you pick them up.',
+    max: 5, baseCost: 90, growth: 1.5, color: '#ff5c8a',
+    effect: (l) => `+${l * 2.5}s weapon time`,
+  },
 };
 
 export const UPGRADE_IDS = Object.keys(UPGRADES) as UpgradeId[];
@@ -62,5 +67,5 @@ export function upgradeCost(id: UpgradeId, level: number): number {
 }
 
 export function emptyLevels(): Record<UpgradeId, number> {
-  return { hull: 0, rate: 0, engine: 0, dash: 0, magnet: 0, armor: 0, shield: 0, greed: 0 };
+  return { hull: 0, rate: 0, engine: 0, dash: 0, magnet: 0, armor: 0, shield: 0, greed: 0, arsenal: 0 };
 }

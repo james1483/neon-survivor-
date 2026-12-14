@@ -9,7 +9,7 @@ const FEATURES = [
   { icon: Layers, title: 'Endless escalating waves', text: 'Every 30 seconds a new wave hits harder. Every fifth wave, a boss arrives.' },
   { icon: Crosshair, title: 'Auto-targeting blaster', text: 'Your weapon locks onto the nearest threat, so you can focus on movement and positioning.' },
   { icon: Zap, title: 'Dash through danger', text: 'A short burst of speed with brief invulnerability. Time it right to slip through a swarm.' },
-  { icon: Sparkles, title: 'Seven power-ups', text: 'Shields, rapid fire, spread shot, overdrive, magnets, score multipliers and a screen-clearing nova.' },
+  { icon: Sparkles, title: 'Weapons & power-ups', text: 'Five special weapons, including a piercing railgun that one-shots almost anything, plus shields, time warp, orbit blades and more.' },
   { icon: Coins, title: 'Earn credits, buy upgrades', text: 'Every run pays out credits. Spend them on permanent upgrades: more health, faster fire, longer reach and more.' },
   { icon: Music, title: 'Live synthwave soundtrack', text: 'Music and sound effects are synthesised in real time and intensify as the waves climb.' },
   { icon: Smartphone, title: 'Plays on any device', text: 'Keyboard on desktop, a virtual joystick and dash button on phones and tablets.' },
@@ -166,11 +166,28 @@ export default function Home() {
       <section className="section container">
         <div className="section-head">
           <p className="eyebrow">Arsenal</p>
+          <h2>Special weapons</h2>
+          <p>Hexagon crates swap your blaster for a powerful weapon for about ten seconds. Pick the moment to grab one: a railgun in a crowd is a thing of beauty.</p>
+        </div>
+        <div className="power-grid">
+          {(Object.keys(POWERS) as PowerKind[]).filter((k) => POWERS[k].weapon).map((k) => (
+            <article key={k} className="panel power" style={{ ['--accent' as string]: POWERS[k].color }}>
+              <PowerIcon kind={k} />
+              <h3>{POWERS[k].label}</h3>
+              <p>{POWERS[k].description}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="section container">
+        <div className="section-head">
+          <p className="eyebrow">Boosts</p>
           <h2>Power-ups</h2>
           <p>Power-ups appear around the arena every few seconds and are sometimes dropped by destroyed enemies. Grab them before they fade.</p>
         </div>
         <div className="power-grid">
-          {(Object.keys(POWERS) as PowerKind[]).map((k) => (
+          {(Object.keys(POWERS) as PowerKind[]).filter((k) => !POWERS[k].weapon).map((k) => (
             <article key={k} className="panel power" style={{ ['--accent' as string]: POWERS[k].color }}>
               <PowerIcon kind={k} />
               <h3>{POWERS[k].label}</h3>

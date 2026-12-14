@@ -38,7 +38,7 @@ type Screen = 'ready' | 'playing' | 'paused' | 'over';
 
 const INITIAL_HUD: HudState = {
   phase: 'countdown', score: 0, hp: 100, maxHp: 100, time: 0, wave: 1, waveProgress: 0,
-  kills: 0, credits: 0, combo: 0, comboMul: 1, dashReady: 1, effects: [], bossHp: null, fps: 60,
+  kills: 0, credits: 0, weapon: null, combo: 0, comboMul: 1, dashReady: 1, effects: [], bossHp: null, fps: 60,
 };
 
 function isTouchDevice(): boolean {
@@ -300,6 +300,13 @@ export default function Play() {
         {playing && (
           <div className="stage-hud">
             <div className="effects">
+              {hud.weapon && (
+                <div className="effect-chip weapon-chip" style={{ ['--accent' as string]: POWERS[hud.weapon.kind].color }}>
+                  <span className="effect-glyph">{POWERS[hud.weapon.kind].glyph}</span>
+                  <span className="effect-name">{POWERS[hud.weapon.kind].label}</span>
+                  <span className="effect-bar"><span style={{ width: `${(hud.weapon.remaining / hud.weapon.duration) * 100}%` }} /></span>
+                </div>
+              )}
               {hud.effects.map((e) => (
                 <div key={e.kind} className="effect-chip" style={{ ['--accent' as string]: POWERS[e.kind].color }}>
                   <span className="effect-glyph">{POWERS[e.kind].glyph}</span>
@@ -347,8 +354,8 @@ export default function Play() {
               <h2 className="overlay-title">Ready, {settings.playerName}?</h2>
               <p className="overlay-text">
                 {showTouch
-                  ? 'Use the joystick to move and tap DASH to dodge. Your blaster fires automatically.'
-                  : 'Move with WASD or the arrow keys. Space to dash. Esc or P to pause. Your blaster fires automatically.'}
+                  ? 'Use the joystick to move and tap DASH to dodge. Your blaster fires automatically. Grab hexagon crates for special weapons.'
+                  : 'Move with WASD or the arrow keys. Space to dash. Esc or P to pause. Your blaster fires automatically. Grab hexagon crates for special weapons.'}
               </p>
               <div className="difficulty-pick" role="radiogroup" aria-label="Difficulty">
                 {(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => (

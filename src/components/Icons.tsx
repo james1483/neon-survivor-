@@ -126,7 +126,11 @@ export function PowerIcon({ kind, size = 56 }: { kind: PowerKind; size?: number 
   const cfg = POWERS[kind];
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" className="entity-icon" style={{ ['--glow' as string]: cfg.color }}>
-      <circle cx="32" cy="32" r="20" fill="rgba(8,6,24,0.9)" stroke={cfg.color} strokeWidth="3" />
+      {cfg.weapon ? (
+        <polygon points={points(6, 23, 32, 32, Math.PI / 6)} fill="rgba(8,6,24,0.9)" stroke={cfg.color} strokeWidth="3" strokeLinejoin="round" />
+      ) : (
+        <circle cx="32" cy="32" r="20" fill="rgba(8,6,24,0.9)" stroke={cfg.color} strokeWidth="3" />
+      )}
       <path d="M 32 6 A 26 26 0 0 1 56 40" fill="none" stroke={cfg.color} strokeWidth="2" opacity="0.5" />
       <text x="32" y="33" textAnchor="middle" dominantBaseline="middle" fill={cfg.color} fontFamily="Orbitron, sans-serif" fontWeight="700" fontSize={cfg.glyph.length > 1 ? 14 : 18}>
         {cfg.glyph}

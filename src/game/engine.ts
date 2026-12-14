@@ -12,6 +12,7 @@ import {
   type EnemyKind,
   type PowerKind,
   type TimedPower,
+  type WeaponKind,
 } from './config';
 import type { Difficulty, Quality, RunResult } from '../lib/storage';
 import type { UpgradeId } from './upgrades';
@@ -38,6 +39,7 @@ export interface HudState {
   waveProgress: number;
   kills: number;
   credits: number;
+  weapon: { kind: WeaponKind; remaining: number; duration: number } | null;
   combo: number;
   comboMul: number;
   dashReady: number; // 0..1
@@ -79,13 +81,17 @@ interface Enemy {
   age: number; state: number; stateT: number;
   aimX: number; aimY: number;
   seed: number; side: number;
-  hitFlash: number; contactCd: number;
+  hitFlash: number; contactCd: number; bladeCd: number;
   shootT: number; summonT: number; burstT: number;
   angle: number;
   dead: boolean;
 }
 
-interface Bullet { x: number; y: number; vx: number; vy: number; r: number; life: number; damage: number; dead: boolean }
+interface Bullet {
+  x: number; y: number; vx: number; vy: number; r: number; life: number; damage: number; dead: boolean;
+  pierce: number; homing: boolean; blast: number; color: string; w: number; trail: number; hit: Enemy[];
+}
+interface Bolt { pts: number[][]; life: number; maxLife: number; color: string; dead: boolean }
 interface EnemyBullet { x: number; y: number; vx: number; vy: number; r: number; life: number; damage: number; dead: boolean }
 interface Pickup { kind: PowerKind | 'shard'; x: number; y: number; vx: number; vy: number; r: number; life: number; value: number; age: number; dead: boolean }
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; maxLife: number; size: number; color: string; drag: number; dead: boolean }
@@ -174,7 +180,7 @@ export class Game {
   private texts: FloatText[] = [];
   private rings: Ring[] = [];
   private banner: Banner | null = null;
-  private effects: Record<TimedPower, number> = { shield: 0, rapid: 0, spread: 0, speed: 0, magnet: 0, multi: 0 };
+  private effects: Record<TimedPower, number> = { shield: 0, rapid: 0, spread: 0, speed: 0, magnet: 0, multi: 0, freeze: 0, blades: 0 };
 
   private time = 0;
   private wave = 1;
@@ -184,6 +190,10 @@ export class Game {
   private combo = 0;
   private comboTimer = 0;
   private maxCombo = 0;
+  private weapon: { kind: WeaponKind; t: number; dur: number } | null = null;
+  private bolts: Bolt[] = [];
+  private bladeAngle = 0;
+  private slowmo = 0;
   private credits = 0;
   private spawnTimer = 1.2;
   private powerTimer = 12;
@@ -350,6 +360,10 @@ export class Game {
     for (const k of TIMED_POWERS) this.effects[k] = 0;
     this.effects.shield = this.lvl('shield') * 2;
     this.credits = 0;
+    this.weapon = null;
+    this.bolts = [];
+    this.bladeAngle = 0;
+    this.slowmo = 0;
     this.time = 0;
     this.wave = 1;
     this.waveTime = 0;
@@ -359,7 +373,7 @@ export class Game {
     this.comboTimer = 0;
     this.maxCombo = 0;
     this.spawnTimer = 1.0;
-    this.powerTimer = 14;
+    this.powerTimer = 9;
     this.shake = 0;
     this.deathTimer = 0;
     this.gameOverSent = false;
@@ -432,9 +446,11 @@ export class Game {
   private loop = (now: number) => {
     if (this.destroyed) return;
     this.raf = requestAnimationFrame(this.loop);
-    const frame = Math.min(0.05, (now - this.last) / 1000);
+    const real = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     if (this.paused) return;
+    if (this.slowmo > 0) this.slowmo = Math.max(0, this.slowmo - real);
+    const frame = real * (this.slowmo > 0 ? 0.35 : 1);
 
     this.fpsFrames++;
     this.fpsTime += frame;
@@ -471,6 +487,7 @@ export class Game {
       waveProgress: clamp(this.waveTime / WAVE_DURATION, 0, 1),
       kills: this.kills,
       credits: Math.floor(this.credits),
+      weapon: this.weapon ? { kind: this.weapon.kind, remaining: this.weapon.t, duration: this.weapon.dur } : null,
       combo: this.combo,
       comboMul: this.comboMul(),
       dashReady: 1 - clamp(p.dashCd / dashTotal, 0, 1),
@@ -512,6 +529,7 @@ export class Game {
       this.updateWaves(dt);
       this.updatePlayer(dt);
       this.updateFiring(dt);
+      this.updateBlades(dt);
       this.updateEnemies(dt);
       this.updateBullets(dt);
       this.updateEnemyBullets(dt);
@@ -573,7 +591,7 @@ export class Game {
 
     this.powerTimer -= dt;
     if (this.powerTimer <= 0) {
-      this.powerTimer = rand(13, 19);
+      this.powerTimer = rand(9, 14);
       const x = rand(60, this.W - 60);
       const y = rand(60, this.H - 60);
       this.spawnPower(this.randomPower(), x, y);
@@ -643,7 +661,7 @@ export class Game {
       damage: cfg.damage, score: cfg.score, color: cfg.color,
       age: 0, state: 0, stateT: rand(1.5, 2.5),
       aimX: 0, aimY: 0, seed: Math.random() * TAU, side: Math.random() < 0.5 ? -1 : 1,
-      hitFlash: 0, contactCd: 0,
+      hitFlash: 0, contactCd: 0, bladeCd: 0,
       shootT: rand(1.5, 2.5), summonT: 6, burstT: 2,
       angle: 0, dead: false,
     };
@@ -729,13 +747,26 @@ export class Game {
     }
   }
 
+  private newBullet(a: number, speed: number, o: Partial<Bullet> = {}): Bullet {
+    const p = this.player;
+    return {
+      x: p.x + Math.cos(a) * p.r, y: p.y + Math.sin(a) * p.r,
+      vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+      r: 4, life: 0.85, damage: 1, dead: false,
+      pierce: 0, homing: false, blast: 0, color: '#6ff6ff', w: 3.2, trail: 0.022, hit: [],
+      ...o,
+    };
+  }
+
   private updateFiring(dt: number): void {
     const p = this.player;
     p.fireCd -= dt;
     if (p.fireCd > 0) return;
 
+    const w = this.weapon ? this.weapon.kind : null;
+    const range = w === 'scatter' ? 300 : w === 'arc' ? 260 : 520;
     let target: Enemy | null = null;
-    let best = 520 * 520;
+    let best = range * range;
     for (const e of this.enemies) {
       if (e.dead || e.x < -10 || e.y < -10 || e.x > this.W + 10 || e.y > this.H + 10) continue;
       const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
@@ -750,28 +781,144 @@ export class Game {
     }
     // lead the target slightly
     const dist = Math.sqrt(best);
-    const tt = dist / 780;
+    const tt = dist / (w === 'rail' ? 1500 : w === 'missile' ? 520 : 780);
     const ang = Math.atan2(target.y + target.vy * tt - p.y, target.x + target.vx * tt - p.x);
+    const cos = Math.cos(ang);
+    const sin = Math.sin(ang);
+    let cd = 0.3;
 
-    const base = 1 + Math.min(2, Math.floor((this.wave - 1) / 4));
-    const angles: number[] = [];
-    for (let i = 0; i < base; i++) angles.push(ang + (i - (base - 1) / 2) * 0.09);
-    if (this.effects.spread > 0) angles.push(ang - 0.38, ang + 0.38);
-    for (const a of angles) {
-      this.bullets.push({
-        x: p.x + Math.cos(a) * p.r, y: p.y + Math.sin(a) * p.r,
-        vx: Math.cos(a) * 780, vy: Math.sin(a) * 780, r: 4, life: 0.85, damage: 1, dead: false,
-      });
+    if (w === 'rail') {
+      this.bullets.push(this.newBullet(ang, 1500, { r: 6, life: 0.7, damage: 40, pierce: 999, color: '#ff5c8a', w: 5, trail: 0.05 }));
+      this.burst(p.x + cos * p.r * 1.5, p.y + sin * p.r * 1.5, '#ff5c8a', 12, 280);
+      p.vx -= cos * 140;
+      p.vy -= sin * 140;
+      this.shakeBy(5);
+      audio.play('rail');
+      cd = 0.75;
+    } else if (w === 'scatter') {
+      for (let i = 0; i < 8; i++) {
+        this.bullets.push(this.newBullet(ang + rand(-0.32, 0.32), rand(620, 780), { r: 3.5, life: 0.34, damage: 1.5, color: '#ffb347', w: 2.6, trail: 0.02 }));
+      }
+      this.shakeBy(3);
+      audio.play('scatter');
+      cd = 0.55;
+    } else if (w === 'minigun') {
+      this.bullets.push(this.newBullet(ang + rand(-0.07, 0.07), 900, { r: 3.5, life: 0.7, damage: 1, color: '#ffe14d', w: 2.6 }));
+      audio.play('shoot');
+      cd = 0.07;
+    } else if (w === 'missile') {
+      this.bullets.push(this.newBullet(ang + rand(-0.3, 0.3), 420, { r: 6, life: 2.4, damage: 4, homing: true, blast: 75, color: '#ff8a3d', w: 4.5, trail: 0.045 }));
+      audio.play('missile');
+      cd = 0.8;
+    } else if (w === 'arc') {
+      this.fireArc(target);
+      audio.play('arc');
+      cd = 0.32;
+    } else {
+      const base = 1 + Math.min(2, Math.floor((this.wave - 1) / 4));
+      const angles: number[] = [];
+      for (let i = 0; i < base; i++) angles.push(ang + (i - (base - 1) / 2) * 0.09);
+      if (this.effects.spread > 0) angles.push(ang - 0.38, ang + 0.38);
+      for (const a of angles) this.bullets.push(this.newBullet(a, 780));
+      audio.play('shoot');
     }
-    p.fireCd = (this.effects.rapid > 0 ? 0.1 : 0.3) / (1 + 0.1 * this.lvl('rate'));
-    audio.play('shoot');
+    p.fireCd = Math.max(0.035, (cd * (this.effects.rapid > 0 ? 1 / 3 : 1)) / (1 + 0.1 * this.lvl('rate')));
   }
 
-  private updateEnemies(dt: number): void {
+  private fireArc(first: Enemy): void {
+    const p = this.player;
+    const chain: Enemy[] = [first];
+    let cur = first;
+    for (let hop = 0; hop < 4; hop++) {
+      let next: Enemy | null = null;
+      let bd = 170 * 170;
+      for (const e of this.enemies) {
+        if (e.dead || chain.includes(e)) continue;
+        const d = (e.x - cur.x) ** 2 + (e.y - cur.y) ** 2;
+        if (d < bd) {
+          bd = d;
+          next = e;
+        }
+      }
+      if (!next) break;
+      chain.push(next);
+      cur = next;
+    }
+    const pts: number[][] = [[p.x, p.y]];
+    let px = p.x;
+    let py = p.y;
+    for (const e of chain) {
+      const segs = 5;
+      for (let i = 1; i <= segs; i++) {
+        const t = i / segs;
+        const j = i === segs ? 0 : 9;
+        pts.push([px + (e.x - px) * t + rand(-j, j), py + (e.y - py) * t + rand(-j, j)]);
+      }
+      px = e.x;
+      py = e.y;
+    }
+    this.bolts.push({ pts, life: 0.14, maxLife: 0.14, color: '#9fe8ff', dead: false });
+    for (const e of chain) {
+      const dx = e.x - p.x;
+      const dy = e.y - p.y;
+      const d = Math.hypot(dx, dy) || 1;
+      this.burst(e.x, e.y, '#9fe8ff', 4, 120);
+      this.damageEnemy(e, 2.5, dx / d, dy / d);
+    }
+  }
+
+  private explode(x: number, y: number, radius: number, damage: number, skip: Enemy | null): void {
+    audio.play('explode');
+    this.shakeBy(6);
+    this.burst(x, y, '#ff8a3d', 26, 320);
+    this.rings.push({ x, y, r: 0, maxR: radius, life: 0.35, maxLife: 0.35, color: '#ff8a3d', width: 4, dead: false });
+    for (const e of [...this.enemies]) {
+      if (e.dead || e === skip) continue;
+      const dx = e.x - x;
+      const dy = e.y - y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < radius + e.r) this.damageEnemy(e, damage, dx / d, dy / d);
+    }
+  }
+
+  private bladePositions(): { x: number; y: number }[] {
+    const p = this.player;
+    return [0, 1, 2].map((i) => {
+      const a = this.bladeAngle + (i / 3) * TAU;
+      return { x: p.x + Math.cos(a) * 64, y: p.y + Math.sin(a) * 64 };
+    });
+  }
+
+  private updateBlades(dt: number): void {
+    for (const e of this.enemies) e.bladeCd = Math.max(0, e.bladeCd - dt);
+    if (this.effects.blades <= 0) return;
+    this.bladeAngle += dt * 5.5;
+    for (const bl of this.bladePositions()) {
+      for (const e of this.enemies) {
+        if (e.dead || e.bladeCd > 0) continue;
+        const dx = e.x - bl.x;
+        const dy = e.y - bl.y;
+        if (dx * dx + dy * dy < (e.r + 12) ** 2) {
+          e.bladeCd = 0.3;
+          const d = Math.hypot(dx, dy) || 1;
+          this.damageEnemy(e, 2, dx / d, dy / d);
+        }
+      }
+      for (const b of this.enemyBullets) {
+        const dx = b.x - bl.x;
+        const dy = b.y - bl.y;
+        if (dx * dx + dy * dy < (b.r + 12) ** 2) b.dead = true;
+      }
+    }
+    compact(this.enemyBullets);
+  }
+
+  private updateEnemies(dt0: number): void {
     const p = this.player;
     const alivePlayer = this.phase === 'playing';
     for (const e of this.enemies) {
       if (e.dead) continue;
+      const dt = this.effects.freeze > 0 && e.kind !== 'boss' ? dt0 * 0.3 : dt0;
       e.age += dt;
       e.hitFlash = Math.max(0, e.hitFlash - dt * 6);
       e.contactCd = Math.max(0, e.contactCd - dt);
@@ -988,7 +1135,7 @@ export class Game {
             const enraged = e.hp < e.maxHp * 0.5;
             if (e.shootT <= 0) {
               e.shootT = enraged ? 2.0 : 2.8;
-              const n = enraged ? 20 : 14;
+              const n = (enraged ? 20 : 14) + (this.wave >= 10 ? 6 : 0);
               const v = 170 * this.diff.enemySpeed;
               for (let i = 0; i < n; i++) {
                 const a = e.angle + (i / n) * TAU;
@@ -1118,6 +1265,28 @@ export class Game {
 
   private updateBullets(dt: number): void {
     for (const b of this.bullets) {
+      if (b.homing) {
+        let tgt: Enemy | null = null;
+        let bd = 1e12;
+        for (const e of this.enemies) {
+          if (e.dead) continue;
+          const d = (e.x - b.x) ** 2 + (e.y - b.y) ** 2;
+          if (d < bd) {
+            bd = d;
+            tgt = e;
+          }
+        }
+        if (tgt) {
+          const cur = Math.atan2(b.vy, b.vx);
+          let diff = Math.atan2(tgt.y - b.y, tgt.x - b.x) - cur;
+          while (diff > Math.PI) diff -= TAU;
+          while (diff < -Math.PI) diff += TAU;
+          const na = cur + clamp(diff, -6 * dt, 6 * dt);
+          b.vx = Math.cos(na) * 560;
+          b.vy = Math.sin(na) * 560;
+        }
+        if (Math.random() < dt * 90) this.particle(b.x, b.y, rand(-20, 20), rand(-20, 20), 0.3, 3, '#ff8a3d', 4);
+      }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.life -= dt;
@@ -1126,22 +1295,32 @@ export class Game {
         continue;
       }
       for (const e of this.enemies) {
-        if (e.dead) continue;
+        if (e.dead || b.hit.includes(e)) continue;
         const dx = e.x - b.x;
         const dy = e.y - b.y;
         const min = e.r + b.r;
         if (dx * dx + dy * dy < min * min) {
-          b.dead = true;
           const s = Math.hypot(b.vx, b.vy) || 1;
+          b.hit.push(e);
           this.damageEnemy(e, b.damage, b.vx / s, b.vy / s);
-          break;
+          if (b.blast > 0) {
+            this.explode(b.x, b.y, b.blast, b.damage * 0.75, e);
+            b.dead = true;
+            break;
+          }
+          if (b.pierce > 0) b.pierce--;
+          else {
+            b.dead = true;
+            break;
+          }
         }
       }
     }
     compact(this.bullets);
   }
 
-  private updateEnemyBullets(dt: number): void {
+  private updateEnemyBullets(dt0: number): void {
+    const dt = this.effects.freeze > 0 ? dt0 * 0.3 : dt0;
     const p = this.player;
     for (const b of this.enemyBullets) {
       b.x += b.vx * dt;
@@ -1209,6 +1388,13 @@ export class Game {
   }
 
   private updateEffects(dt: number): void {
+    if (this.weapon) {
+      this.weapon.t -= dt;
+      if (this.weapon.t <= 0) {
+        this.texts.push({ x: this.player.x, y: this.player.y - 30, text: 'WEAPON DEPLETED', color: '#b9b5e8', life: 1.1, size: 14, dead: false });
+        this.weapon = null;
+      }
+    }
     for (const k of TIMED_POWERS) if (this.effects[k] > 0) this.effects[k] = Math.max(0, this.effects[k] - dt);
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
@@ -1242,6 +1428,11 @@ export class Game {
       if (r.life <= 0) r.dead = true;
     }
     compact(this.rings);
+    for (const b of this.bolts) {
+      b.life -= dt;
+      if (b.life <= 0) b.dead = true;
+    }
+    compact(this.bolts);
   }
 
   /* --------------------------- game events ------------------------- */
@@ -1295,6 +1486,7 @@ export class Game {
     this.rings.push({ x: e.x, y: e.y, r: 0, maxR: e.r * (big ? 6 : 2.6), life: big ? 0.9 : 0.35, maxLife: big ? 0.9 : 0.35, color: e.color, width: big ? 5 : 2, dead: false });
     if (big) {
       audio.play('bigExplode');
+      this.slowmo = 0.8;
       this.shakeBy(22);
       this.enemyBullets.length = 0;
       this.showBanner('OVERSEER DESTROYED', `+${Math.round(e.score * this.diff.scoreMultiplier)} · Next wave incoming`, '#3dff9e');
@@ -1310,6 +1502,13 @@ export class Game {
     this.combo++;
     this.comboTimer = 1.8;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
+    if ([10, 25, 50, 100].includes(this.combo)) {
+      const bonus = this.combo * 10;
+      this.addScore(bonus, false);
+      this.addCredits(this.combo / 5);
+      this.showBanner(`${this.combo} KILL STREAK`, `+${Math.round(bonus * this.diff.scoreMultiplier)} bonus`, '#ffe14d');
+      audio.play('wave');
+    }
     this.addScore(e.score, true, e.x, e.y - e.r);
     this.addCredits(e.score / 10);
 
@@ -1319,7 +1518,7 @@ export class Game {
       const s = rand(40, big ? 260 : 120);
       this.pickups.push({ kind: 'shard', x: e.x, y: e.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: 6, life: 14, value: 4 + this.wave, age: 0, dead: false });
     }
-    if (!big && Math.random() < 0.03) this.spawnPower(this.randomPower(), e.x, e.y);
+    if (!big && Math.random() < 0.04) this.spawnPower(this.randomPower(), e.x, e.y);
   }
 
   private hurtPlayer(amount: number, color: string): void {
@@ -1371,8 +1570,13 @@ export class Game {
         const d = Math.hypot(dx, dy) || 1;
         this.damageEnemy(e, e.kind === 'boss' ? 25 : 12, dx / d, dy / d);
       }
+    } else if (cfg.weapon) {
+      const dur = cfg.duration + 2.5 * this.lvl('arsenal');
+      this.weapon = { kind: kind as WeaponKind, t: dur, dur };
+      this.player.fireCd = 0.12;
+      this.showBanner(cfg.label.toUpperCase(), `Equipped for ${Math.round(dur)} seconds`, cfg.color);
     } else {
-      this.effects[kind] = cfg.duration;
+      this.effects[kind as TimedPower] = cfg.duration;
     }
   }
 
@@ -1458,7 +1662,18 @@ export class Game {
         ctx.strokeStyle = cfg.color;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(u.x, u.y, r, 0, TAU);
+        if (cfg.weapon) {
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * TAU + Math.PI / 6;
+            const hx = u.x + Math.cos(a) * r * 1.15;
+            const hy = u.y + Math.sin(a) * r * 1.15;
+            if (i === 0) ctx.moveTo(hx, hy);
+            else ctx.lineTo(hx, hy);
+          }
+          ctx.closePath();
+        } else {
+          ctx.arc(u.x, u.y, r, 0, TAU);
+        }
         ctx.fill();
         ctx.stroke();
         ctx.globalAlpha = 0.5;
@@ -1480,19 +1695,32 @@ export class Game {
     // --- player bullets
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#6ff6ff';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
     for (const b of this.bullets) {
-      ctx.moveTo(b.x - b.vx * 0.022, b.y - b.vy * 0.022);
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = b.w;
+      ctx.beginPath();
+      ctx.moveTo(b.x - b.vx * b.trail, b.y - b.vy * b.trail);
       ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      if (high) {
+        ctx.globalAlpha = 0.25;
+        ctx.lineWidth = b.w * 2.8;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
     }
-    ctx.stroke();
-    if (high) {
-      ctx.strokeStyle = 'rgba(0,229,255,0.25)';
-      ctx.lineWidth = 9;
+    for (const bl of this.bolts) {
+      ctx.globalAlpha = Math.max(0, bl.life / bl.maxLife);
+      ctx.strokeStyle = bl.color;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      bl.pts.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1])));
+      ctx.stroke();
+      ctx.globalAlpha *= 0.3;
+      ctx.lineWidth = 8;
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
 
     // --- enemy bullets
     for (const b of this.enemyBullets) {
@@ -1507,6 +1735,41 @@ export class Game {
       ctx.arc(b.x, b.y, b.r, 0, TAU);
       ctx.fill();
       ctx.stroke();
+    }
+
+    // --- orbit blades
+    if (this.phase === 'playing' && this.effects.blades > 0) {
+      const col = POWERS.blades.color;
+      const pl = this.player;
+      ctx.globalAlpha = 0.25;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(pl.x, pl.y, 64, 0, TAU);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      for (const bl of this.bladePositions()) {
+        if (high) {
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.drawImage(this.glow(col), bl.x - 22, bl.y - 22, 44, 44);
+          ctx.globalCompositeOperation = 'source-over';
+        }
+        ctx.save();
+        ctx.translate(bl.x, bl.y);
+        ctx.rotate(this.bladeAngle * 3);
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.lineTo(6, 0);
+        ctx.lineTo(0, 14);
+        ctx.lineTo(-6, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // --- player
@@ -1840,6 +2103,14 @@ export class Game {
       g.addColorStop(1, `rgba(255,40,80,${intensity})`);
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, W, H);
+    }
+
+    if (this.effects.freeze > 0 && this.phase === 'playing') {
+      ctx.fillStyle = 'rgba(143,211,255,0.09)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(143,211,255,0.35)';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(3, 3, W - 6, H - 6);
     }
 
     ctx.textAlign = 'center';

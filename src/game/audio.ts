@@ -21,7 +21,11 @@ export type Sfx =
   | 'click'
   | 'countdown'
   | 'go'
-  | 'enemyShot';
+  | 'enemyShot'
+  | 'rail'
+  | 'scatter'
+  | 'missile'
+  | 'arc';
 
 const MIN_GAP: Partial<Record<Sfx, number>> = {
   shoot: 0.055,
@@ -168,6 +172,23 @@ class AudioEngine {
     switch (name) {
       case 'shoot':
         this.tone(980, 0.07, { type: 'square', vol: 0.035, slideTo: 420, filter: 3200 });
+        break;
+      case 'rail':
+        this.tone(1900, 0.38, { type: 'sawtooth', vol: 0.16, slideTo: 60, filter: 3200 });
+        this.burst(0.28, { vol: 0.22, freq: 5000, freqTo: 300 });
+        this.tone(90, 0.3, { type: 'sine', vol: 0.2, slideTo: 40 });
+        break;
+      case 'scatter':
+        this.burst(0.22, { vol: 0.26, freq: 3500, freqTo: 300 });
+        this.tone(170, 0.2, { type: 'square', vol: 0.1, slideTo: 60, filter: 1400 });
+        break;
+      case 'missile':
+        this.tone(240, 0.35, { type: 'sawtooth', vol: 0.09, slideTo: 720, filter: 1500 });
+        this.burst(0.3, { vol: 0.1, type: 'bandpass', freq: 800, freqTo: 2500 });
+        break;
+      case 'arc':
+        this.tone(2300, 0.14, { type: 'square', vol: 0.06, slideTo: 420, filter: 5000 });
+        this.burst(0.12, { vol: 0.12, type: 'highpass', freq: 4000 });
         break;
       case 'enemyShot':
         this.tone(320, 0.16, { type: 'sawtooth', vol: 0.06, slideTo: 640, filter: 1800 });

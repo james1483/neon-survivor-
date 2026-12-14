@@ -127,8 +127,9 @@ export const ENEMIES: Record<EnemyKind, EnemyConfig> = {
   },
 };
 
-export type PowerKind = 'health' | 'shield' | 'rapid' | 'spread' | 'speed' | 'nova' | 'magnet' | 'multi';
-export type TimedPower = 'shield' | 'rapid' | 'spread' | 'speed' | 'magnet' | 'multi';
+export type WeaponKind = 'rail' | 'scatter' | 'minigun' | 'missile' | 'arc';
+export type PowerKind = 'health' | 'shield' | 'rapid' | 'spread' | 'speed' | 'nova' | 'magnet' | 'multi' | 'freeze' | 'blades' | WeaponKind;
+export type TimedPower = 'shield' | 'rapid' | 'spread' | 'speed' | 'magnet' | 'multi' | 'freeze' | 'blades';
 
 export interface PowerConfig {
   label: string;
@@ -137,6 +138,8 @@ export interface PowerConfig {
   duration: number;
   glyph: string;
   weight: number;
+  /** Weapon crates swap your gun for a limited time instead of adding a boost. */
+  weapon?: boolean;
 }
 
 export const POWERS: Record<PowerKind, PowerConfig> = {
@@ -148,6 +151,13 @@ export const POWERS: Record<PowerKind, PowerConfig> = {
   nova: { label: 'Nova Blast', description: 'A shockwave that damages every enemy and clears bullets.', color: '#ff3df2', duration: 0, glyph: 'N', weight: 1.2 },
   magnet: { label: 'Magnet', description: 'Pulls data shards from across the arena for 12 seconds.', color: '#4da6ff', duration: 12, glyph: 'M', weight: 1.8 },
   multi: { label: 'Score ×2', description: 'Doubles every point you earn for 12 seconds.', color: '#ffffff', duration: 12, glyph: '×2', weight: 1.5 },
+  freeze: { label: 'Time Warp', description: 'Slows every enemy and bullet to a crawl for 6 seconds.', color: '#8fd3ff', duration: 6, glyph: 'TW', weight: 1.2 },
+  blades: { label: 'Orbit Blades', description: 'Three spinning blades circle you, shredding enemies and blocking bullets for 10 seconds.', color: '#ff6ad5', duration: 10, glyph: 'OB', weight: 1.5 },
+  rail: { label: 'Railgun', description: 'A piercing beam that one-shots almost anything and cuts through whole lines of enemies. Slow reload: make every shot count.', color: '#ff5c8a', duration: 12, glyph: 'RG', weight: 1.4, weapon: true },
+  scatter: { label: 'Scatter Cannon', description: 'A close-range shotgun blast of eight pellets. Devastating up close.', color: '#ffb347', duration: 12, glyph: 'SC', weight: 1.4, weapon: true },
+  minigun: { label: 'Minigun', description: 'A hail of rapid-fire bullets with a little spread. Melts crowds.', color: '#ffe14d', duration: 10, glyph: 'MG', weight: 1.4, weapon: true },
+  missile: { label: 'Homing Missiles', description: 'Seeking missiles that explode on impact and damage everything nearby.', color: '#ff8a3d', duration: 12, glyph: 'MS', weight: 1.4, weapon: true },
+  arc: { label: 'Arc Lightning', description: 'Instant lightning that chains from your target through up to four more enemies.', color: '#9fe8ff', duration: 12, glyph: 'AR', weight: 1.4, weapon: true },
 };
 
-export const TIMED_POWERS: TimedPower[] = ['shield', 'rapid', 'spread', 'speed', 'magnet', 'multi'];
+export const TIMED_POWERS: TimedPower[] = ['shield', 'rapid', 'spread', 'speed', 'magnet', 'multi', 'freeze', 'blades'];
