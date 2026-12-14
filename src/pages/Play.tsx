@@ -1,8 +1,12 @@
 import { submitWorldScore } from '../lib/world';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Award,
   Check,
   Coins,
+  Flame,
+  Sparkles,
+  UserRound,
   Home as HomeIcon,
   Maximize,
   Minimize,
@@ -14,7 +18,11 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { DailyPanel } from '../components/DailyPanel';
+import { ShipPreview } from '../components/ShipPreview';
 import { TouchControls } from '../components/TouchControls';
+import { CHARACTERS } from '../game/characters';
+import { getProgress, processRun, useProgress, type RunReport } from '../lib/progress';
 import { audio } from '../game/audio';
 import { DIFFICULTY, POWERS } from '../game/config';
 import { Game, type HudState } from '../game/engine';
@@ -58,7 +66,8 @@ export default function Play() {
 
   const [screen, setScreenState] = useState<Screen>('ready');
   const [hud, setHud] = useState<HudState>(INITIAL_HUD);
-  const [outcome, setOutcome] = useState<{ result: RunResult; record: RecordOutcome } | null>(null);
+  const [outcome, setOutcome] = useState<{ result: RunResult; record: RecordOutcome; report: RunReport } | null>(null);
+  const progress = useProgress();
   const [nameDraft, setNameDraft] = useState('');
   const [nameSaved, setNameSaved] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -81,13 +90,15 @@ export default function Play() {
       const s = getSettings();
       game = new Game(
         canvas,
-        { difficulty: s.difficulty, quality: s.quality, screenShake: s.screenShake, upgrades: getWallet().levels },
+        { difficulty: s.difficulty, quality: s.quality, screenShake: s.screenShake, upgrades: getWallet().levels, character: getProgress().character, skin: getProgress().skin },
         {
           onHud: setHud,
           onGameOver: (result) => {
             const record = recordRun(result);
+            const report = processRun(result);
             void submitWorldScore(record.entry.name, result);
-            setOutcome({ result, record });
+            if (report.achievements.length || report.dailies.some((d) => d.justCompleted)) window.setTimeout(() => audio.play('wave'), 450);
+            setOutcome({ result, record, report });
             setNameDraft(record.entry.name);
             setNameSaved(false);
             setScreen('over');
@@ -132,7 +143,8 @@ export default function Play() {
     audio.play('click');
     const s = getSettings();
     setOutcome(null);
-    game.restart({ difficulty: s.difficulty, quality: s.quality, screenShake: s.screenShake, upgrades: getWallet().levels });
+    const prog = getProgress();
+    game.restart({ difficulty: s.difficulty, quality: s.quality, screenShake: s.screenShake, upgrades: getWallet().levels, character: prog.character, skin: prog.skin });
     setScreen('playing');
   }, [setScreen]);
 
@@ -318,7 +330,7 @@ export default function Play() {
               ))}
             </div>
             <div className="stage-right">
-              <div className="credit-chip" aria-label={`Credits this run: ${hud.credits}`}>
+              <div className="credit-chip" aria-label={`Coins this run: ${hud.credits}`}>
                 <Coins size={14} /> +{hud.credits}
               </div>
               {hud.combo >= 2 && (
@@ -374,13 +386,23 @@ export default function Play() {
                 ))}
               </div>
               <p className="overlay-sub">{DIFFICULTY[settings.difficulty].description}</p>
+              <a className="loadout-chip" href={`${href('shop')}?tab=pilots`} onClick={leave}>
+                <ShipPreview character={progress.character} skin={progress.skin} size={52} />
+                <span>
+                  <small>Pilot</small>
+                  <b>{CHARACTERS[progress.character].name}</b>
+                  <em>{CHARACTERS[progress.character].perks.map(([t]) => t).join(' · ')}</em>
+                </span>
+                <span className="loadout-change">Change</span>
+              </a>
               <button type="button" className="btn btn-primary btn-xl" onClick={startRun} autoFocus={!showTouch}>
                 <PlayIcon size={22} fill="currentColor" /> START
               </button>
               <p className="overlay-best">Personal best: <strong>{best ? formatNumber(best) : '—'}</strong></p>
               <a className="overlay-link" href={href('shop')} onClick={leave}>
-                <Coins size={15} /> {formatNumber(wallet.credits)} credits · Spend them in Upgrades
+                <Coins size={15} /> {formatNumber(wallet.credits)} coins · Spend them in the Hangar
               </a>
+              <DailyPanel compact />
             </div>
           </div>
         )}
@@ -393,7 +415,7 @@ export default function Play() {
                 <span>Score <b>{formatNumber(hud.score)}</b></span>
                 <span>Wave <b>{hud.wave}</b></span>
                 <span>Time <b>{formatTime(hud.time)}</b></span>
-                <span>Credits <b>{hud.credits}</b></span>
+                <span>Coins <b>{hud.credits}</b></span>
               </div>
               <div className="pause-toggles">
                 <button type="button" className={`chip-toggle ${settings.sound ? 'on' : ''}`} onClick={() => updateSettings({ sound: !settings.sound })} aria-pressed={settings.sound}>
@@ -432,28 +454,70 @@ export default function Play() {
                   <Trophy size={18} /> New personal best!
                 </div>
               )}
-              <div className="final-score">
-                <span className="hud-label">Final score</span>
-                <span className="final-value">{formatNumber(outcome.result.score)}</span>
+              <div className="go-grid">
+                <div className="go-main">
+                  <div className="final-score">
+                    <span className="hud-label">Final score</span>
+                    <span className="final-value">{formatNumber(outcome.result.score)}</span>
+                  </div>
+                  <div className="result-grid">
+                    <div><span>Survived</span><b>{formatTime(outcome.result.time)}</b></div>
+                    <div><span>Wave</span><b>{outcome.result.wave}</b></div>
+                    <div><span>Kills</span><b>{formatNumber(outcome.result.kills)}</b></div>
+                    <div><span>Best combo</span><b>{outcome.result.maxCombo}</b></div>
+                  </div>
+                  <p className="overlay-sub">
+                    {DIFFICULTY[outcome.result.difficulty].label} difficulty ·{' '}
+                    {outcome.record.isNewBest
+                      ? outcome.record.previousBest > 0
+                        ? `Beat your old best of ${formatNumber(outcome.record.previousBest)}`
+                        : 'Your first recorded run'
+                      : `Personal best: ${formatNumber(best)}`}
+                  </p>
+                  <div className="coin-report">
+                    <div className="coin-total">
+                      <Coins size={20} /> +{formatNumber(outcome.report.totalCoins)} <span>coins</span>
+                    </div>
+                    <ul className="coin-lines">
+                      <li><span>Run earnings</span><b>+{formatNumber(outcome.report.runCoins)}</b></li>
+                      {outcome.report.dailyCoins > 0 && <li><span>Daily challenges</span><b>+{formatNumber(outcome.report.dailyCoins)}</b></li>}
+                      {outcome.report.bonusCoins > 0 && <li><span><Flame size={13} /> All dailies · {outcome.report.streak} day streak</span><b>+{formatNumber(outcome.report.bonusCoins)}</b></li>}
+                      {outcome.report.achievementCoins > 0 && <li><span>Achievements</span><b>+{formatNumber(outcome.report.achievementCoins)}</b></li>}
+                    </ul>
+                    <span className="coin-balance">Balance: {formatNumber(wallet.credits)}</span>
+                  </div>
+                </div>
+                <div className="go-side">
+                  {(outcome.report.achievements.length > 0 || outcome.report.records.length > 0) && (
+                    <div className="unlock-feed">
+                      {outcome.report.achievements.map((a, i) => (
+                        <div key={a.id} className="feed-item ach" style={{ animationDelay: `${0.25 + i * 0.12}s` }}>
+                          <Award size={16} />
+                          <span><small>Achievement</small>{a.name}{a.unlocks ? ` · ${a.unlocks}` : ''}</span>
+                          <b>+{a.reward}</b>
+                        </div>
+                      ))}
+                      {outcome.report.records.map((r, i) => (
+                        <div key={r.label} className="feed-item rec" style={{ animationDelay: `${0.25 + (outcome.report.achievements.length + i) * 0.12}s` }}>
+                          <Sparkles size={16} />
+                          <span><small>New record</small>{r.label}</span>
+                          <b>{r.value}</b>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <span className="go-side-title">Daily challenges</span>
+                  <ul className="run-dailies" aria-label="Daily challenge progress">
+                    {outcome.report.dailies.map(({ challenge: c, progress: v, done, justCompleted }) => (
+                      <li key={c.id} className={`${done ? 'done' : ''} ${justCompleted ? 'just' : ''}`}>
+                        <span className="mini-bar"><span style={{ width: `${Math.min(100, (v / c.target) * 100)}%` }} /></span>
+                        <span className="rd-label">{c.label}</span>
+                        <span className="rd-state">{justCompleted ? `+${c.reward}` : done ? <Check size={14} /> : `${Math.floor((v / c.target) * 100)}%`}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
-              <div className="credits-earned">
-                <Coins size={18} /> +{formatNumber(outcome.result.credits)} credits earned
-                <span>Balance: {formatNumber(wallet.credits)}</span>
-              </div>
-              <div className="result-grid">
-                <div><span>Survived</span><b>{formatTime(outcome.result.time)}</b></div>
-                <div><span>Wave</span><b>{outcome.result.wave}</b></div>
-                <div><span>Kills</span><b>{formatNumber(outcome.result.kills)}</b></div>
-                <div><span>Best combo</span><b>{outcome.result.maxCombo}</b></div>
-              </div>
-              <p className="overlay-sub">
-                {DIFFICULTY[outcome.result.difficulty].label} difficulty ·{' '}
-                {outcome.record.isNewBest
-                  ? outcome.record.previousBest > 0
-                    ? `Beat your old best of ${formatNumber(outcome.record.previousBest)}`
-                    : 'Your first recorded run'
-                  : `Personal best: ${formatNumber(best)}`}
-              </p>
 
               {outcome.record.rank !== null && (
                 <form
@@ -492,7 +556,10 @@ export default function Play() {
                   <Trophy size={18} /> Leaderboard
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={() => { leave(); navigate('shop'); }}>
-                  <Coins size={18} /> Upgrades
+                  <Coins size={18} /> Hangar
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => { leave(); navigate('profile'); }}>
+                  <UserRound size={18} /> Profile
                 </button>
                 <a className="btn btn-ghost" href={href('home')} onClick={leave}>
                   <HomeIcon size={18} /> Main menu

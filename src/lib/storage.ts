@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { UPGRADES, UPGRADE_IDS, emptyLevels, upgradeCost, type UpgradeId } from '../game/upgrades';
+import type { EnemyKind, WeaponKind } from '../game/config';
+import type { CharacterId } from '../game/characters';
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -55,6 +57,18 @@ export interface RunResult {
   maxCombo: number;
   credits: number;
   difficulty: Difficulty;
+  /* Extra run statistics used by the progression system (optional for older callers). */
+  character?: CharacterId;
+  bossKills?: number;
+  powerups?: number;
+  weapons?: number;
+  weaponKinds?: WeaponKind[];
+  shards?: number;
+  dashes?: number;
+  damageTaken?: number;
+  /** Highest wave reached before taking any damage. */
+  cleanWave?: number;
+  killsByKind?: Partial<Record<EnemyKind, number>>;
 }
 
 export interface RecordOutcome {
@@ -316,6 +330,14 @@ export function earnCredits(amount: number): void {
   const n = Math.floor(amount);
   if (!(n > 0)) return;
   commitWallet({ ...wallet, credits: wallet.credits + n, totalEarned: wallet.totalEarned + n });
+}
+
+/** Spend coins on something other than an upgrade (pilots, skins). */
+export function spendCredits(amount: number): boolean {
+  const n = Math.floor(amount);
+  if (!(n >= 0) || wallet.credits < n) return false;
+  commitWallet({ ...wallet, credits: wallet.credits - n });
+  return true;
 }
 
 /** Spend credits on the next level of an upgrade. Returns false if it can't be bought. */

@@ -48,9 +48,9 @@ export const UPGRADES: Record<UpgradeId, UpgradeConfig> = {
     effect: (l) => (l === 0 ? 'no starting shield' : `${l * 2}s starting shield`),
   },
   greed: {
-    name: 'Credit Scanner', description: 'Earn more credits from every run.',
+    name: 'Coin Scanner', description: 'Earn more coins from every run.',
     max: 8, baseCost: 120, growth: 1.5, color: '#ffffff',
-    effect: (l) => `+${l * 15}% credits earned`,
+    effect: (l) => `+${l * 15}% coins earned`,
   },
   arsenal: {
     name: 'Weapon Cache', description: 'Special weapons stay active longer once you pick them up.',

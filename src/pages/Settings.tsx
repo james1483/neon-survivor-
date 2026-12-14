@@ -3,6 +3,7 @@ import { Check, Gauge, Monitor, RotateCcw, Trash2, User, Volume2 } from 'lucide-
 import { Segmented, Toggle } from '../components/Toggle';
 import { audio } from '../game/audio';
 import { DIFFICULTY } from '../game/config';
+import { resetProgressStats } from '../lib/progress';
 import {
   resetAllRecords,
   resetSettings,
@@ -230,7 +231,7 @@ export default function SettingsPage() {
         <div className="setting-row">
           <div className="setting-text">
             <span className="setting-label">Erase all scores &amp; stats</span>
-            <p className="setting-desc">Deletes the leaderboard, personal best and lifetime stats on this device. This can’t be undone.</p>
+            <p className="setting-desc">Deletes the leaderboard, personal bests and lifetime stats on this device. Your coins, upgrades, pilots, skins and achievements are kept. This can’t be undone.</p>
           </div>
           <button
             type="button"
@@ -238,6 +239,7 @@ export default function SettingsPage() {
             onClick={() => {
               if (confirmWipe()) {
                 resetAllRecords();
+                resetProgressStats();
                 setNotice('All scores and stats erased.');
               }
             }}

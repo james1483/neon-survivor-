@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Coins, Gamepad2, Home, Menu, Settings as SettingsIcon, Trophy, X } from 'lucide-react';
+import { Gamepad2, Home, Menu, Rocket, Settings as SettingsIcon, Trophy, UserRound, X } from 'lucide-react';
 import { href, type Route } from '../lib/router';
 import { Logo } from './Icons';
 
 const LINKS: { route: Route; label: string; icon: typeof Home }[] = [
   { route: 'home', label: 'Home', icon: Home },
   { route: 'play', label: 'Play', icon: Gamepad2 },
-  { route: 'shop', label: 'Upgrades', icon: Coins },
+  { route: 'shop', label: 'Hangar', icon: Rocket },
+  { route: 'profile', label: 'Profile', icon: UserRound },
   { route: 'leaderboard', label: 'Leaderboard', icon: Trophy },
   { route: 'settings', label: 'Settings', icon: SettingsIcon },
 ];
@@ -64,7 +65,8 @@ export function Footer() {
         <p>A free arcade survival game that runs in your browser. Built with React, TypeScript and HTML5 Canvas.</p>
         <nav className="footer-links" aria-label="Footer">
           <a href={href('play')}>Play</a>
-          <a href={href('shop')}>Upgrades</a>
+          <a href={href('shop')}>Hangar</a>
+          <a href={href('profile')}>Profile</a>
           <a href={href('leaderboard')}>Leaderboard</a>
           <a href={href('settings')}>Settings</a>
         </nav>

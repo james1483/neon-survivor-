@@ -34,7 +34,11 @@ src/
   game/engine.ts      Game loop, player, enemies, waves, collisions, power-ups, rendering
   game/config.ts      Balance: difficulty levels, enemy stats, power-ups, wave timing
   game/audio.ts       Synthesised sound effects and procedural music
-  lib/storage.ts      Settings, leaderboard, personal best (localStorage)
+  game/characters.ts  Pilots (stats, ship shapes, unlock prices) and ship skins
+  game/ship.ts        Ship drawing shared by the game and the Hangar previews
+  lib/storage.ts      Settings, leaderboard, personal best, coins & upgrades (localStorage)
+  lib/progress.ts     Progression: pilots/skins owned, achievements, daily challenges,
+                      lifetime stats and personal bests (localStorage key neon-survivor.progress.v1)
   lib/router.ts       Hash routes: #play, #leaderboard, #game-settings
   pages/              Home, Play (HUD + overlays), Leaderboard, Settings
   components/         Nav/footer, animated background, touch controls, icons, toggles
@@ -48,3 +52,9 @@ colours in the `:root` block of `src/index.css`, and homepage text in `src/pages
 Scores are stored in a Supabase project (table `world_scores`). The browser reads it with the public
 publishable key in `src/lib/world.ts`; new scores can only be added through the checked `submit_score`
 database function (name/score/time sanity checks + 15s rate limit per device). No one can edit or delete scores from the site.
+
+## Progression
+Coins (stored as `credits` in the wallet for backwards compatibility) are earned every run and kept on a loss.
+They buy upgrades, pilots and skins in the Hangar (`#upgrades`, with `?tab=pilots` / `?tab=skins`).
+Achievements and daily challenges (three per day, same for every player, reset at local midnight) pay bonus coins.
+Prices and rewards live in `game/upgrades.ts`, `game/characters.ts` and `lib/progress.ts`.

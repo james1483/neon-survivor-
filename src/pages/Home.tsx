@@ -1,4 +1,8 @@
-import { Coins, Crosshair, Gamepad2, Layers, Music, Play, Smartphone, Sparkles, Trophy, Zap } from 'lucide-react';
+import { Award, Coins, Crosshair, Gamepad2, Layers, Music, Play, Smartphone, Sparkles, Trophy, Users, Zap } from 'lucide-react';
+import { DailyPanel } from '../components/DailyPanel';
+import { ShipPreview } from '../components/ShipPreview';
+import { CHARACTERS } from '../game/characters';
+import { ACHIEVEMENTS, useProgress } from '../lib/progress';
 import { EnemyIcon, PowerIcon } from '../components/Icons';
 import { DIFFICULTY, ENEMIES, POWERS, type EnemyKind, type PowerKind } from '../game/config';
 import { formatNumber, formatTime } from '../lib/format';
@@ -10,7 +14,9 @@ const FEATURES = [
   { icon: Crosshair, title: 'Auto-targeting blaster', text: 'Your weapon locks onto the nearest threat, so you can focus on movement and positioning.' },
   { icon: Zap, title: 'Dash through danger', text: 'A short burst of speed with brief invulnerability. Time it right to slip through a swarm.' },
   { icon: Sparkles, title: 'Weapons & power-ups', text: 'Five special weapons, including a piercing railgun that one-shots almost anything, plus shields, time warp, orbit blades and more.' },
-  { icon: Coins, title: 'Earn credits, buy upgrades', text: 'Every run pays out credits. Spend them on permanent upgrades: more health, faster fire, longer reach and more.' },
+  { icon: Coins, title: 'Earn coins, buy upgrades', text: 'Every run pays out coins — even when you lose. Spend them on permanent upgrades: more health, faster fire, longer reach and more.' },
+  { icon: Users, title: 'Pilots & ship skins', text: 'Unlock six pilots with their own ships and playstyles, from the glass-cannon Striker to the tri-barrel Tempest, plus eight neon skins.' },
+  { icon: Award, title: 'Achievements & daily challenges', text: 'Thirty-two achievements and three fresh challenges every day, each paying bonus coins. Keep a streak going for extra rewards.' },
   { icon: Music, title: 'Live synthwave soundtrack', text: 'Music and sound effects are synthesised in real time and intensify as the waves climb.' },
   { icon: Smartphone, title: 'Plays on any device', text: 'Keyboard on desktop, a virtual joystick and dash button on phones and tablets.' },
   { icon: Trophy, title: 'Leaderboard & records', text: 'Compete on a world leaderboard, see who is number one, and keep your personal best — across four difficulty levels.' },
@@ -21,6 +27,8 @@ export default function Home() {
   const settings = useSettings();
   const wallet = useWallet();
   const best = records.best;
+  const progress = useProgress();
+  const achCount = ACHIEVEMENTS.filter((a) => progress.achievements[a.id]).length;
 
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -64,9 +72,31 @@ export default function Home() {
             <span className="stat-sub">Playing as {settings.playerName}</span>
           </div>
           <a className="stat stat-link" href={href('shop')}>
-            <span className="stat-label">Credits</span>
-            <span className="stat-value glow-cyan">{formatNumber(wallet.credits)}</span>
-            <span className="stat-sub">Spend them in Upgrades →</span>
+            <span className="stat-label">Coins</span>
+            <span className="stat-value glow-gold">{formatNumber(wallet.credits)}</span>
+            <span className="stat-sub">Spend them in the Hangar →</span>
+          </a>
+        </div>
+      </section>
+
+      <section className="section container home-progress">
+        <DailyPanel />
+        <div className="home-side">
+          <a className="panel side-card" href={`${href('shop')}?tab=pilots`}>
+            <ShipPreview character={progress.character} skin={progress.skin} size={76} />
+            <span>
+              <small>Your pilot</small>
+              <b>{CHARACTERS[progress.character].name}</b>
+              <em>{progress.characters.length} of {Object.keys(CHARACTERS).length} unlocked · Visit the Hangar →</em>
+            </span>
+          </a>
+          <a className="panel side-card" href={href('profile')}>
+            <span className="side-icon"><Award size={26} /></span>
+            <span>
+              <small>Achievements</small>
+              <b>{achCount} / {ACHIEVEMENTS.length}</b>
+              <em>Records, stats and rewards in your Profile →</em>
+            </span>
           </a>
         </div>
       </section>
@@ -96,7 +126,7 @@ export default function Home() {
           <li className="panel step">
             <span className="step-num">04</span>
             <h3>Collect & combo</h3>
-            <p>Grab cyan data shards and glowing power-up orbs. Chain kills to raise your multiplier, and bank credits for upgrades.</p>
+            <p>Grab cyan data shards and glowing power-up orbs. Chain kills to raise your multiplier, and bank coins for upgrades, pilots and skins.</p>
           </li>
         </ol>
 
