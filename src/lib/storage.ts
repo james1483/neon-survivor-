@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { UPGRADES, UPGRADE_IDS, emptyLevels, upgradeCost, type UpgradeId } from '../game/upgrades';
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -52,6 +53,7 @@ export interface RunResult {
   wave: number;
   kills: number;
   maxCombo: number;
+  credits: number;
   difficulty: Difficulty;
 }
 
@@ -219,6 +221,7 @@ export function recordRun(run: RunResult): RecordOutcome {
     date: Date.now(),
   };
 
+  earnCredits(run.credits);
   const previousBest = records.best?.score ?? 0;
   const isNewBest = entry.score > previousBest;
 
@@ -257,4 +260,70 @@ export function clearLeaderboard(): void {
 
 export function resetAllRecords(): void {
   commitRecords(emptyRecords());
+}
+
+/* ------------------------------------------------------------------ */
+/* Wallet store (credits and permanent upgrades)                       */
+/* ------------------------------------------------------------------ */
+
+const WALLET_KEY = 'neon-survivor.wallet.v1';
+
+export interface Wallet {
+  credits: number;
+  totalEarned: number;
+  levels: Record<UpgradeId, number>;
+}
+
+function loadWallet(): Wallet {
+  const stored = read<Partial<Wallet>>(WALLET_KEY) ?? {};
+  const levels = emptyLevels();
+  for (const id of UPGRADE_IDS) {
+    const v = Math.floor(Number(stored.levels?.[id] ?? 0));
+    levels[id] = Number.isFinite(v) ? Math.min(UPGRADES[id].max, Math.max(0, v)) : 0;
+  }
+  const credits = Math.floor(Number(stored.credits));
+  const totalEarned = Math.floor(Number(stored.totalEarned));
+  return {
+    credits: Number.isFinite(credits) && credits > 0 ? credits : 0,
+    totalEarned: Number.isFinite(totalEarned) && totalEarned > 0 ? totalEarned : 0,
+    levels,
+  };
+}
+
+let wallet: Wallet = loadWallet();
+const walletListeners = new Set<() => void>();
+
+function commitWallet(next: Wallet): void {
+  wallet = next;
+  write(WALLET_KEY, wallet);
+  walletListeners.forEach((l) => l());
+}
+
+export function getWallet(): Wallet {
+  return wallet;
+}
+
+export function subscribeWallet(listener: () => void): () => void {
+  walletListeners.add(listener);
+  return () => walletListeners.delete(listener);
+}
+
+export function useWallet(): Wallet {
+  return useSyncExternalStore(subscribeWallet, getWallet, getWallet);
+}
+
+export function earnCredits(amount: number): void {
+  const n = Math.floor(amount);
+  if (!(n > 0)) return;
+  commitWallet({ ...wallet, credits: wallet.credits + n, totalEarned: wallet.totalEarned + n });
+}
+
+/** Spend credits on the next level of an upgrade. Returns false if it can't be bought. */
+export function buyUpgrade(id: UpgradeId): boolean {
+  const level = wallet.levels[id];
+  if (level >= UPGRADES[id].max) return false;
+  const cost = upgradeCost(id, level);
+  if (wallet.credits < cost) return false;
+  commitWallet({ ...wallet, credits: wallet.credits - cost, levels: { ...wallet.levels, [id]: level + 1 } });
+  return true;
 }

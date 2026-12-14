@@ -49,6 +49,26 @@ export function EnemyIcon({ kind, size = 64 }: { kind: EnemyKind; size?: number 
         </>
       );
       break;
+    case 'spinner':
+      shape = (
+        <>
+          {[0, 1, 2].map((i) => {
+            const a = (i / 3) * Math.PI * 2 - Math.PI / 2;
+            return <circle key={i} cx={32 + Math.cos(a) * 14} cy={32 + Math.sin(a) * 14} r="9" {...common} />;
+          })}
+          <circle cx="32" cy="32" r="5" fill={c} />
+        </>
+      );
+      break;
+    case 'orbiter':
+      shape = (
+        <>
+          <circle cx="32" cy="32" r="22" fill="none" stroke={c} strokeWidth="1.5" strokeDasharray="3 5" opacity="0.6" />
+          <polygon points="42,32 26,40 30,32 26,24" {...common} />
+          <circle cx="32" cy="10" r="3" fill={c} />
+        </>
+      );
+      break;
     case 'tank':
       shape = (
         <>

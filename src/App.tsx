@@ -4,12 +4,14 @@ import { Footer, Nav } from './components/Nav';
 import { useRoute } from './lib/router';
 import Home from './pages/Home';
 import Play from './pages/Play';
+import Shop from './pages/Shop';
 import Leaderboard from './pages/Leaderboard';
 import SettingsPage from './pages/Settings';
 
 const TITLES = {
   home: 'Neon Survivor — Free Neon Arcade Survival Game',
   play: 'Play — Neon Survivor',
+  shop: 'Upgrades — Neon Survivor',
   leaderboard: 'Leaderboard — Neon Survivor',
   settings: 'Settings — Neon Survivor',
 } as const;
@@ -31,6 +33,7 @@ export default function App() {
       <Nav route={route} />
       <main className="page" key={route}>
         {route === 'home' && <Home />}
+        {route === 'shop' && <Shop />}
         {route === 'leaderboard' && <Leaderboard />}
         {route === 'settings' && <SettingsPage />}
       </main>

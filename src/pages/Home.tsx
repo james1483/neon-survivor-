@@ -1,16 +1,16 @@
-import { Crosshair, Gamepad2, Gauge, Layers, Music, Play, Smartphone, Sparkles, Trophy, Zap } from 'lucide-react';
+import { Coins, Crosshair, Gamepad2, Layers, Music, Play, Smartphone, Sparkles, Trophy, Zap } from 'lucide-react';
 import { EnemyIcon, PowerIcon } from '../components/Icons';
 import { DIFFICULTY, ENEMIES, POWERS, type EnemyKind, type PowerKind } from '../game/config';
 import { formatNumber, formatTime } from '../lib/format';
 import { href } from '../lib/router';
-import { useRecords, useSettings } from '../lib/storage';
+import { useRecords, useSettings, useWallet } from '../lib/storage';
 
 const FEATURES = [
   { icon: Layers, title: 'Endless escalating waves', text: 'Every 30 seconds a new wave hits harder. Every fifth wave, a boss arrives.' },
   { icon: Crosshair, title: 'Auto-targeting blaster', text: 'Your weapon locks onto the nearest threat, so you can focus on movement and positioning.' },
   { icon: Zap, title: 'Dash through danger', text: 'A short burst of speed with brief invulnerability. Time it right to slip through a swarm.' },
   { icon: Sparkles, title: 'Seven power-ups', text: 'Shields, rapid fire, spread shot, overdrive, magnets, score multipliers and a screen-clearing nova.' },
-  { icon: Gauge, title: 'Combos & multipliers', text: 'Chain kills without getting hit to push your multiplier up to ×3.' },
+  { icon: Coins, title: 'Earn credits, buy upgrades', text: 'Every run pays out credits. Spend them on permanent upgrades: more health, faster fire, longer reach and more.' },
   { icon: Music, title: 'Live synthwave soundtrack', text: 'Music and sound effects are synthesised in real time and intensify as the waves climb.' },
   { icon: Smartphone, title: 'Plays on any device', text: 'Keyboard on desktop, a virtual joystick and dash button on phones and tablets.' },
   { icon: Trophy, title: 'Leaderboard & records', text: 'Your personal best and top runs are saved on your device, with four difficulty levels.' },
@@ -19,6 +19,7 @@ const FEATURES = [
 export default function Home() {
   const records = useRecords();
   const settings = useSettings();
+  const wallet = useWallet();
   const best = records.best;
 
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -62,6 +63,11 @@ export default function Home() {
             <span className="stat-value">{formatNumber(records.stats.gamesPlayed)}</span>
             <span className="stat-sub">Playing as {settings.playerName}</span>
           </div>
+          <a className="stat stat-link" href={href('shop')}>
+            <span className="stat-label">Credits</span>
+            <span className="stat-value glow-cyan">{formatNumber(wallet.credits)}</span>
+            <span className="stat-sub">Spend them in Upgrades →</span>
+          </a>
         </div>
       </section>
 
@@ -90,7 +96,7 @@ export default function Home() {
           <li className="panel step">
             <span className="step-num">04</span>
             <h3>Collect & combo</h3>
-            <p>Grab cyan data shards for points and glowing orbs for power-ups. Chain kills to raise your multiplier.</p>
+            <p>Grab cyan data shards and glowing power-up orbs. Chain kills to raise your multiplier, and bank credits for upgrades.</p>
           </li>
         </ol>
 

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 
-export type Route = 'home' | 'play' | 'leaderboard' | 'settings';
+export type Route = 'home' | 'play' | 'shop' | 'leaderboard' | 'settings';
 
 // Plain hash names (e.g. #play) so links work on any static host.
 const HASH: Record<Route, string> = {
   home: '',
   play: 'play',
+  shop: 'upgrades',
   leaderboard: 'leaderboard',
   settings: 'game-settings',
 };
@@ -14,6 +15,8 @@ const ALIASES: Record<string, Route> = {
   '': 'home',
   home: 'home',
   play: 'play',
+  upgrades: 'shop',
+  shop: 'shop',
   leaderboard: 'leaderboard',
   'game-settings': 'settings',
   settings: 'settings',

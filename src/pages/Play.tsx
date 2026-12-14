@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Check,
+  Coins,
   Home as HomeIcon,
   Maximize,
   Minimize,
@@ -20,12 +21,14 @@ import { formatNumber, formatTime } from '../lib/format';
 import { href, navigate } from '../lib/router';
 import {
   getSettings,
+  getWallet,
   recordRun,
   renameEntry,
   sanitizeName,
   updateSettings,
   useRecords,
   useSettings,
+  useWallet,
   type Difficulty,
   type RecordOutcome,
   type RunResult,
@@ -35,7 +38,7 @@ type Screen = 'ready' | 'playing' | 'paused' | 'over';
 
 const INITIAL_HUD: HudState = {
   phase: 'countdown', score: 0, hp: 100, maxHp: 100, time: 0, wave: 1, waveProgress: 0,
-  kills: 0, combo: 0, comboMul: 1, dashReady: 1, effects: [], bossHp: null, fps: 60,
+  kills: 0, credits: 0, combo: 0, comboMul: 1, dashReady: 1, effects: [], bossHp: null, fps: 60,
 };
 
 function isTouchDevice(): boolean {
@@ -45,6 +48,7 @@ function isTouchDevice(): boolean {
 export default function Play() {
   const settings = useSettings();
   const records = useRecords();
+  const wallet = useWallet();
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -76,7 +80,7 @@ export default function Play() {
       const s = getSettings();
       game = new Game(
         canvas,
-        { difficulty: s.difficulty, quality: s.quality, screenShake: s.screenShake },
+        { difficulty: s.difficulty, quality: s.quality, screenShake: s.screenShake, upgrades: getWallet().levels },
         {
           onHud: setHud,
           onGameOver: (result) => {
@@ -126,7 +130,7 @@ export default function Play() {
     audio.play('click');
     const s = getSettings();
     setOutcome(null);
-    game.restart({ difficulty: s.difficulty, quality: s.quality, screenShake: s.screenShake });
+    game.restart({ difficulty: s.difficulty, quality: s.quality, screenShake: s.screenShake, upgrades: getWallet().levels });
     setScreen('playing');
   }, [setScreen]);
 
@@ -304,6 +308,9 @@ export default function Play() {
               ))}
             </div>
             <div className="stage-right">
+              <div className="credit-chip" aria-label={`Credits this run: ${hud.credits}`}>
+                <Coins size={14} /> +{hud.credits}
+              </div>
               {hud.combo >= 2 && (
                 <div className="combo" key={hud.combo}>
                   <span className="combo-count">{hud.combo} COMBO</span>
@@ -370,6 +377,9 @@ export default function Play() {
                 <PlayIcon size={22} fill="currentColor" /> START
               </button>
               <p className="overlay-best">Personal best: <strong>{best ? formatNumber(best) : '—'}</strong></p>
+              <a className="overlay-link" href={href('shop')} onClick={leave}>
+                <Coins size={15} /> {formatNumber(wallet.credits)} credits · Spend them in Upgrades
+              </a>
             </div>
           </div>
         )}
@@ -382,6 +392,7 @@ export default function Play() {
                 <span>Score <b>{formatNumber(hud.score)}</b></span>
                 <span>Wave <b>{hud.wave}</b></span>
                 <span>Time <b>{formatTime(hud.time)}</b></span>
+                <span>Credits <b>{hud.credits}</b></span>
               </div>
               <div className="pause-toggles">
                 <button type="button" className={`chip-toggle ${settings.sound ? 'on' : ''}`} onClick={() => updateSettings({ sound: !settings.sound })} aria-pressed={settings.sound}>
@@ -423,6 +434,10 @@ export default function Play() {
               <div className="final-score">
                 <span className="hud-label">Final score</span>
                 <span className="final-value">{formatNumber(outcome.result.score)}</span>
+              </div>
+              <div className="credits-earned">
+                <Coins size={18} /> +{formatNumber(outcome.result.credits)} credits earned
+                <span>Balance: {formatNumber(wallet.credits)}</span>
               </div>
               <div className="result-grid">
                 <div><span>Survived</span><b>{formatTime(outcome.result.time)}</b></div>
@@ -474,6 +489,9 @@ export default function Play() {
                 </button>
                 <button type="button" className="btn btn-ghost" onClick={() => { leave(); navigate('leaderboard'); }}>
                   <Trophy size={18} /> Leaderboard
+                </button>
+                <button type="button" className="btn btn-ghost" onClick={() => { leave(); navigate('shop'); }}>
+                  <Coins size={18} /> Upgrades
                 </button>
                 <a className="btn btn-ghost" href={href('home')} onClick={leave}>
                   <HomeIcon size={18} /> Main menu

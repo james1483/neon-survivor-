@@ -14,6 +14,7 @@ import {
   type TimedPower,
 } from './config';
 import type { Difficulty, Quality, RunResult } from '../lib/storage';
+import type { UpgradeId } from './upgrades';
 
 /* ================================================================== */
 /* Public types                                                       */
@@ -36,6 +37,7 @@ export interface HudState {
   wave: number;
   waveProgress: number;
   kills: number;
+  credits: number;
   combo: number;
   comboMul: number;
   dashReady: number; // 0..1
@@ -48,6 +50,7 @@ export interface GameOptions {
   difficulty: Difficulty;
   quality: Quality;
   screenShake: boolean;
+  upgrades: Record<UpgradeId, number>;
 }
 
 export interface GameCallbacks {
@@ -181,6 +184,7 @@ export class Game {
   private combo = 0;
   private comboTimer = 0;
   private maxCombo = 0;
+  private credits = 0;
   private spawnTimer = 1.2;
   private powerTimer = 12;
   private shake = 0;
@@ -331,7 +335,7 @@ export class Game {
   private reset(): void {
     this.player = {
       x: this.W / 2, y: this.H / 2, vx: 0, vy: 0, r: 13,
-      hp: 100, maxHp: 100, invuln: 0,
+      hp: 100 + 10 * this.lvl('hull'), maxHp: 100 + 10 * this.lvl('hull'), invuln: 0,
       dashTime: 0, dashCd: 0, dashX: 1, dashY: 0,
       facing: -Math.PI / 2, fireCd: 0.4, hurtFlash: 0,
     };
@@ -344,6 +348,8 @@ export class Game {
     this.rings = [];
     this.banner = null;
     for (const k of TIMED_POWERS) this.effects[k] = 0;
+    this.effects.shield = this.lvl('shield') * 2;
+    this.credits = 0;
     this.time = 0;
     this.wave = 1;
     this.waveTime = 0;
@@ -454,7 +460,7 @@ export class Game {
   private emitHud(): void {
     const boss = this.enemies.find((e) => e.kind === 'boss' && !e.dead);
     const p = this.player;
-    const dashTotal = this.effects.speed > 0 ? 1.2 : 2.2;
+    const dashTotal = this.dashTime();
     this.cb.onHud({
       phase: this.phase,
       score: Math.floor(this.score),
@@ -464,6 +470,7 @@ export class Game {
       wave: this.wave,
       waveProgress: clamp(this.waveTime / WAVE_DURATION, 0, 1),
       kills: this.kills,
+      credits: Math.floor(this.credits),
       combo: this.combo,
       comboMul: this.comboMul(),
       dashReady: 1 - clamp(p.dashCd / dashTotal, 0, 1),
@@ -523,6 +530,7 @@ export class Game {
           wave: this.wave,
           kills: this.kills,
           maxCombo: this.maxCombo,
+          credits: Math.floor(this.credits),
           difficulty: this.opts.difficulty,
         });
       }
@@ -540,6 +548,7 @@ export class Game {
     if (this.waveTime >= WAVE_DURATION && !bossAlive) {
       const bonus = 100 * this.wave;
       this.addScore(bonus, false);
+      this.addCredits(3 * this.wave);
       this.wave++;
       this.waveTime = 0;
       audio.setIntensity(Math.floor((this.wave - 1) / 2));
@@ -575,7 +584,9 @@ export class Game {
     const options: [EnemyKind, number][] = [];
     for (const kind of Object.keys(ENEMIES) as EnemyKind[]) {
       const cfg = ENEMIES[kind];
-      if (cfg.weight > 0 && this.wave >= cfg.fromWave) options.push([kind, cfg.weight]);
+      if (cfg.weight <= 0 || this.wave < cfg.fromWave) continue;
+      if (kind === 'spinner' && this.enemies.filter((x) => x.kind === 'spinner').length >= 2 + Math.floor(this.wave / 4)) continue;
+      options.push([kind, cfg.weight]);
     }
     const kind = pickWeighted(options);
     if (kind === 'swarm') {
@@ -585,6 +596,16 @@ export class Game {
       for (let i = 0; i < count; i++) {
         this.spawnEnemy('swarm', pos.x + rand(-40, 40), pos.y + rand(-40, 40));
       }
+    } else if (kind === 'spinner') {
+      const e = this.spawnEnemy('spinner');
+      const a = Math.atan2(rand(this.H * 0.25, this.H * 0.75) - e.y, rand(this.W * 0.25, this.W * 0.75) - e.x);
+      e.vx = Math.cos(a) * e.speed;
+      e.vy = Math.sin(a) * e.speed;
+    } else if (kind === 'orbiter') {
+      const e = this.spawnEnemy('orbiter');
+      e.angle = Math.atan2(e.y - this.player.y, e.x - this.player.x);
+      e.aimX = 260;
+      e.stateT = rand(3.5, 5.5);
     } else {
       this.spawnEnemy(kind);
     }
@@ -675,13 +696,13 @@ export class Game {
         p.dashX = dx;
         p.dashY = dy;
         p.dashTime = 0.17;
-        p.dashCd = this.effects.speed > 0 ? 1.2 : 2.2;
+        p.dashCd = this.dashTime();
         audio.play('dash');
         this.rings.push({ x: p.x, y: p.y, r: 4, maxR: 40, life: 0.3, maxLife: 0.3, color: '#00e5ff', width: 2, dead: false });
       }
     }
 
-    const speed = 270 * (this.effects.speed > 0 ? 1.45 : 1);
+    const speed = 270 * (this.effects.speed > 0 ? 1.45 : 1) * (1 + 0.04 * this.lvl('engine'));
     if (p.dashTime > 0) {
       p.dashTime -= dt;
       p.vx = p.dashX * speed * 3.4;
@@ -737,7 +758,7 @@ export class Game {
         vx: Math.cos(a) * 780, vy: Math.sin(a) * 780, r: 4, life: 0.85, damage: 1, dead: false,
       });
     }
-    p.fireCd = this.effects.rapid > 0 ? 0.1 : 0.3;
+    p.fireCd = (this.effects.rapid > 0 ? 0.1 : 0.3) / (1 + 0.1 * this.lvl('rate'));
     audio.play('shoot');
   }
 
@@ -819,6 +840,68 @@ export class Game {
             if (e.stateT <= 0) {
               e.state = 0;
               e.stateT = 2.5;
+            }
+          }
+          break;
+        }
+        case 'drone': {
+          // pincer: arc in from opposite sides, converge when close
+          const f = clamp(dist / 420, 0, 1);
+          const w = e.side * 0.9 * f;
+          const nx = dx - dy * w;
+          const ny = dy + dx * w;
+          const m = Math.hypot(nx, ny) || 1;
+          tx = (nx / m) * e.speed;
+          ty = (ny / m) * e.speed;
+          steer = 3;
+          break;
+        }
+        case 'spinner':
+          // keeps its heading; bounces off walls (handled after movement)
+          tx = e.vx;
+          ty = e.vy;
+          steer = 0;
+          break;
+        case 'orbiter': {
+          e.stateT -= dt;
+          if (e.state === 0) {
+            e.angle += (e.side * (e.speed * 0.9)) / Math.max(120, e.aimX) * dt;
+            e.aimX = Math.max(130, e.aimX - 14 * dt);
+            const gx = clamp(p.x + Math.cos(e.angle) * e.aimX, 20, this.W - 20);
+            const gy = clamp(p.y + Math.sin(e.angle) * e.aimX, 20, this.H - 20);
+            let vx = (gx - e.x) * 4;
+            let vy = (gy - e.y) * 4;
+            const m = Math.hypot(vx, vy);
+            const cap = e.speed * 2.2;
+            if (m > cap) {
+              vx = (vx / m) * cap;
+              vy = (vy / m) * cap;
+            }
+            tx = vx;
+            ty = vy;
+            steer = 6;
+            if (e.stateT <= 0) {
+              e.state = 1;
+              e.stateT = 0.9;
+            }
+          } else if (e.state === 1) {
+            tx = dx * e.speed * 3.2;
+            ty = dy * e.speed * 3.2;
+            steer = 5;
+            if (Math.random() < 0.5) this.particle(e.x, e.y, rand(-20, 20), rand(-20, 20), 0.3, 3, e.color, 3);
+            if (e.stateT <= 0) {
+              e.state = 2;
+              e.stateT = 1.1;
+            }
+          } else {
+            tx = -dx * e.speed * 1.4;
+            ty = -dy * e.speed * 1.4;
+            steer = 4;
+            if (e.stateT <= 0) {
+              e.state = 0;
+              e.stateT = rand(3.5, 5.5);
+              e.angle = Math.atan2(e.y - p.y, e.x - p.x);
+              e.aimX = Math.max(220, dist);
             }
           }
           break;
@@ -905,6 +988,7 @@ export class Game {
       e.vy += (ty - e.vy) * k;
       e.x += e.vx * dt;
       e.y += e.vy * dt;
+      if (e.kind === 'spinner') this.bounceSpinner(e);
       e.x = clamp(e.x, -120, this.W + 120);
       e.y = clamp(e.y, -120, this.H + 120);
     }
@@ -917,7 +1001,7 @@ export class Game {
         const b = list[j];
         const dx = b.x - a.x;
         const dy = b.y - a.y;
-        const min = a.r + b.r;
+        const min = (a.r + b.r) * 1.3;
         const d2 = dx * dx + dy * dy;
         if (d2 < min * min && d2 > 0.0001) {
           const d = Math.sqrt(d2);
@@ -948,7 +1032,7 @@ export class Game {
           if (e.contactCd <= 0) {
             e.contactCd = 0.25;
             this.damageEnemy(e, 3, nx, ny);
-            if (e.kind !== 'boss') {
+            if (e.kind !== 'boss' && e.kind !== 'spinner') {
               e.vx = nx * 420;
               e.vy = ny * 420;
             }
@@ -958,8 +1042,10 @@ export class Game {
         if (p.invuln > 0 || p.dashTime > 0) continue;
         this.hurtPlayer(e.damage, e.color);
         const kb = e.kind === 'tank' || e.kind === 'boss' ? 120 : 380;
-        e.vx = nx * kb;
-        e.vy = ny * kb;
+        if (e.kind !== 'spinner') {
+          e.vx = nx * kb;
+          e.vy = ny * kb;
+        }
         if (e.kind === 'swarm') this.killEnemy(e, false);
         if (e.kind === 'dart' && e.state === 2) {
           e.state = 3;
@@ -968,6 +1054,26 @@ export class Game {
       }
     }
     compact(this.enemies);
+  }
+
+  private bounceSpinner(e: Enemy): void {
+    if (e.state === 0) {
+      if (e.x > e.r && e.x < this.W - e.r && e.y > e.r && e.y < this.H - e.r) e.state = 1;
+      return;
+    }
+    let hit = false;
+    if (e.x < e.r) { e.x = e.r; e.vx = Math.abs(e.vx); hit = true; }
+    else if (e.x > this.W - e.r) { e.x = this.W - e.r; e.vx = -Math.abs(e.vx); hit = true; }
+    if (e.y < e.r) { e.y = e.r; e.vy = Math.abs(e.vy); hit = true; }
+    else if (e.y > this.H - e.r) { e.y = this.H - e.r; e.vy = -Math.abs(e.vy); hit = true; }
+    if (hit) {
+      const sp = Math.hypot(e.vx, e.vy) || 1;
+      const target = Math.min(e.speed * 1.6, sp * 1.05);
+      e.vx = (e.vx / sp) * target;
+      e.vy = (e.vy / sp) * target;
+      this.burst(e.x, e.y, e.color, 8, 160);
+      this.rings.push({ x: e.x, y: e.y, r: 0, maxR: 26, life: 0.25, maxLife: 0.25, color: e.color, width: 2, dead: false });
+    }
   }
 
   private updateBullets(dt: number): void {
@@ -1023,7 +1129,7 @@ export class Game {
 
   private updatePickups(dt: number): void {
     const p = this.player;
-    const magnet = this.effects.magnet > 0 ? 340 : 80;
+    const magnet = this.effects.magnet > 0 ? 340 : 80 * (1 + 0.25 * this.lvl('magnet'));
     for (const u of this.pickups) {
       u.age += dt;
       u.life -= dt;
@@ -1051,6 +1157,7 @@ export class Game {
         u.dead = true;
         if (u.kind === 'shard') {
           this.addScore(u.value, false);
+          this.addCredits(0.5);
           audio.play('shard');
           this.particle(u.x, u.y, 0, -40, 0.3, 3, '#00e5ff', 2);
         } else {
@@ -1099,6 +1206,18 @@ export class Game {
 
   /* --------------------------- game events ------------------------- */
 
+  private lvl(id: UpgradeId): number {
+    return this.opts.upgrades[id] ?? 0;
+  }
+
+  private dashTime(): number {
+    return (this.effects.speed > 0 ? 1.2 : 2.2) * (1 - 0.08 * this.lvl('dash'));
+  }
+
+  private addCredits(base: number): void {
+    this.credits += base * this.diff.scoreMultiplier * (1 + 0.15 * this.lvl('greed'));
+  }
+
   private addScore(base: number, combo: boolean, x?: number, y?: number): number {
     let amount = base * this.diff.scoreMultiplier * (this.effects.multi > 0 ? 2 : 1);
     if (combo) amount *= this.comboMul();
@@ -1112,7 +1231,7 @@ export class Game {
   private damageEnemy(e: Enemy, amount: number, nx: number, ny: number): void {
     e.hp -= amount;
     e.hitFlash = 1;
-    const kb = e.kind === 'boss' ? 4 : e.kind === 'tank' ? 25 : 90;
+    const kb = e.kind === 'boss' ? 4 : e.kind === 'tank' ? 25 : e.kind === 'spinner' ? 6 : 90;
     e.vx += nx * kb;
     e.vy += ny * kb;
     this.particle(e.x - nx * e.r, e.y - ny * e.r, -nx * 120 + rand(-60, 60), -ny * 120 + rand(-60, 60), 0.25, 2.5, e.color, 5);
@@ -1144,6 +1263,7 @@ export class Game {
     this.comboTimer = 1.8;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
     this.addScore(e.score, true, e.x, e.y - e.r);
+    this.addCredits(e.score / 10);
 
     const shards = big ? 20 : e.kind === 'tank' ? 5 : e.kind === 'swarm' ? (Math.random() < 0.4 ? 1 : 0) : 1 + (Math.random() < 0.35 ? 1 : 0);
     for (let i = 0; i < shards; i++) {
@@ -1156,7 +1276,7 @@ export class Game {
 
   private hurtPlayer(amount: number, color: string): void {
     const p = this.player;
-    const dmg = Math.round(amount * this.diff.damageTaken);
+    const dmg = Math.max(1, Math.round(amount * this.diff.damageTaken * (1 - 0.05 * this.lvl('armor'))));
     p.hp -= dmg;
     p.invuln = 0.8;
     p.hurtFlash = 1;
@@ -1470,6 +1590,38 @@ export class Game {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+        break;
+      }
+      case 'spinner': {
+        ctx.rotate(e.age * (6 + Math.hypot(e.vx, e.vy) / 60));
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * TAU;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * e.r * 0.62, Math.sin(a) * e.r * 0.62, e.r * 0.42, 0, TAU);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(0, 0, e.r * 0.3, 0, TAU);
+        ctx.fillStyle = stroke;
+        ctx.fill();
+        break;
+      }
+      case 'orbiter': {
+        ctx.rotate(Math.atan2(e.vy, e.vx));
+        ctx.strokeStyle = e.state === 1 && Math.floor(e.age * 20) % 2 ? '#ffffff' : stroke;
+        ctx.beginPath();
+        ctx.moveTo(e.r * 1.3, 0);
+        ctx.lineTo(-e.r, e.r);
+        ctx.lineTo(-e.r * 0.4, 0);
+        ctx.lineTo(-e.r, -e.r);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = stroke;
+        ctx.beginPath();
+        ctx.arc(Math.cos(e.age * 7) * e.r * 1.6, Math.sin(e.age * 7) * e.r * 1.6, 2.5, 0, TAU);
+        ctx.fill();
         break;
       }
       case 'tank': {

@@ -54,7 +54,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyConfig> = {
   },
 };
 
-export type EnemyKind = 'drone' | 'swarm' | 'weaver' | 'dart' | 'tank' | 'sniper' | 'boss';
+export type EnemyKind = 'drone' | 'swarm' | 'weaver' | 'dart' | 'tank' | 'sniper' | 'spinner' | 'orbiter' | 'boss';
 
 export interface EnemyConfig {
   name: string;
@@ -72,7 +72,7 @@ export interface EnemyConfig {
 export const ENEMIES: Record<EnemyKind, EnemyConfig> = {
   drone: {
     name: 'Seeker Drone',
-    description: 'Locks on and steadily hunts you down. Always on your tail.',
+    description: 'Hunts you down, but flanks in wide arcs from both sides so you get pinched, not followed in a line.',
     radius: 12, hp: 2, speed: 105, damage: 10, score: 10, color: '#ff3df2', fromWave: 1, weight: 10,
   },
   swarm: {
@@ -99,6 +99,16 @@ export const ENEMIES: Record<EnemyKind, EnemyConfig> = {
     name: 'Sentinel',
     description: 'Keeps its distance and fires plasma bolts. Close the gap or keep moving.',
     radius: 13, hp: 4, speed: 90, damage: 10, score: 40, color: '#ff4d5e', fromWave: 7, weight: 2.5,
+  },
+  spinner: {
+    name: 'Fidget Spinner',
+    description: 'Spins like a fidget spinner and ricochets off every wall, faster each bounce. It ignores you: just stay out of its path.',
+    radius: 19, hp: 6, speed: 190, damage: 16, score: 35, color: '#4da6ff', fromWave: 2, weight: 3,
+  },
+  orbiter: {
+    name: 'Orbiter',
+    description: 'Circles you from a distance, tightening its orbit, then dives in for a strike before pulling back.',
+    radius: 11, hp: 3, speed: 150, damage: 12, score: 20, color: '#c8ff3d', fromWave: 2, weight: 4,
   },
   boss: {
     name: 'The Overseer',
