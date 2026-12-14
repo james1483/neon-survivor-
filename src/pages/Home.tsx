@@ -118,8 +118,8 @@ export default function Home() {
               <Smartphone size={20} /> Touchscreen
             </h3>
             <ul className="key-list">
-              <li><span className="touch-chip">Joystick</span> Touch and drag anywhere on the left half of the arena</li>
-              <li><span className="touch-chip">Dash</span> Tap the large button at the bottom right</li>
+              <li><span className="touch-chip">Joystick</span> Touch and drag in the control area below (or beside) the arena</li>
+              <li><span className="touch-chip">Dash</span> Tap the large DASH button next to the joystick</li>
               <li><span className="touch-chip">Pause</span> Tap the pause button at the top of the screen</li>
               <li><span className="touch-chip">Tip</span> Left-handed? Swap the joystick side in Settings</li>
             </ul>

@@ -24,8 +24,9 @@ export function EnemyIcon({ kind, size = 64 }: { kind: EnemyKind; size?: number 
     case 'drone':
       shape = (
         <>
-          <polygon points="52,32 32,48 14,32 32,16" {...common} />
-          <circle cx="35" cy="32" r="4" fill={c} />
+          <circle cx="32" cy="32" r="14" {...common} />
+          <path d="M 30 42 L 18 52 M 30 22 L 18 12" stroke={c} strokeWidth="3" strokeLinecap="round" fill="none" />
+          <rect x="33" y="28" width="12" height="8" fill={c} />
         </>
       );
       break;
@@ -46,6 +47,25 @@ export function EnemyIcon({ kind, size = 64 }: { kind: EnemyKind; size?: number 
         <>
           <line x1="40" y1="32" x2="62" y2="32" stroke="#ff4d5e" strokeWidth="3" strokeDasharray="5 4" />
           <polygon points="46,32 14,46 22,32 14,18" {...common} />
+        </>
+      );
+      break;
+    case 'splitter':
+      shape = (
+        <>
+          <polygon points={points(5, 22, 32, 32, -Math.PI / 2)} {...common} />
+          {[0, 1, 2].map((i) => {
+            const a = (i / 3) * Math.PI * 2;
+            return <circle key={i} cx={32 + Math.cos(a) * 8} cy={32 + Math.sin(a) * 8} r="4" fill={c} />;
+          })}
+        </>
+      );
+      break;
+    case 'pulsar':
+      shape = (
+        <>
+          <polygon points={star(8, 24, 13)} {...common} />
+          <circle cx="32" cy="32" r="4" fill={c} />
         </>
       );
       break;

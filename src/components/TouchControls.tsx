@@ -4,6 +4,7 @@ import { Zap } from 'lucide-react';
 interface Props {
   side: 'left' | 'right';
   dashReady: number;
+  enabled: boolean;
   onMove: (x: number, y: number) => void;
   onDash: () => void;
 }
@@ -12,7 +13,7 @@ const RADIUS = 56;
 const DEADZONE = 0.12;
 
 /** Floating virtual joystick (appears where you touch) plus a large dash button. */
-export function TouchControls({ side, dashReady, onMove, onDash }: Props) {
+export function TouchControls({ side, dashReady, enabled, onMove, onDash }: Props) {
   const zoneRef = useRef<HTMLDivElement>(null);
   const pointer = useRef<number | null>(null);
   const [origin, setOrigin] = useState<{ x: number; y: number } | null>(null);
@@ -39,7 +40,7 @@ export function TouchControls({ side, dashReady, onMove, onDash }: Props) {
   };
 
   const onDown = (e: RPointerEvent) => {
-    if (pointer.current !== null) return;
+    if (!enabled || pointer.current !== null) return;
     e.preventDefault();
     pointer.current = e.pointerId;
     zoneRef.current?.setPointerCapture(e.pointerId);
@@ -83,7 +84,7 @@ export function TouchControls({ side, dashReady, onMove, onDash }: Props) {
         >
           <div className="joy-knob" style={{ transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` }} />
         </div>
-        {!origin && <span className="joy-hint">Drag to move</span>}
+        {!origin && <span className="joy-hint">Drag here to move</span>}
       </div>
       <button
         type="button"
@@ -91,7 +92,7 @@ export function TouchControls({ side, dashReady, onMove, onDash }: Props) {
         style={{ ['--charge' as string]: `${Math.round(dashReady * 360)}deg` }}
         onPointerDown={(e) => {
           e.preventDefault();
-          onDash();
+          if (enabled) onDash();
         }}
         onContextMenu={(e) => e.preventDefault()}
         aria-label="Dash"

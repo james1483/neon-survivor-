@@ -2,7 +2,7 @@ import type { Difficulty } from '../lib/storage';
 
 export const WAVE_DURATION = 30; // seconds per wave
 export const BOSS_EVERY = 5; // a boss arrives on every 5th wave
-export const ARENA_SHORT_SIDE = 640; // world units along the shorter screen side
+export const ARENA_SHORT_SIDE = 780; // world units along the shorter screen side
 export const MAX_ENEMIES = 150;
 
 export interface DifficultyConfig {
@@ -54,7 +54,7 @@ export const DIFFICULTY: Record<Difficulty, DifficultyConfig> = {
   },
 };
 
-export type EnemyKind = 'drone' | 'swarm' | 'weaver' | 'dart' | 'tank' | 'sniper' | 'spinner' | 'orbiter' | 'boss';
+export type EnemyKind = 'drone' | 'swarm' | 'weaver' | 'dart' | 'tank' | 'sniper' | 'spinner' | 'orbiter' | 'splitter' | 'pulsar' | 'boss';
 
 export interface EnemyConfig {
   name: string;
@@ -72,8 +72,8 @@ export interface EnemyConfig {
 export const ENEMIES: Record<EnemyKind, EnemyConfig> = {
   drone: {
     name: 'Seeker Drone',
-    description: 'Hunts you down, but flanks in wide arcs from both sides so you get pinched, not followed in a line.',
-    radius: 12, hp: 2, speed: 105, damage: 10, score: 10, color: '#ff3df2', fromWave: 1, weight: 10,
+    description: 'A basic hunter pod. It flanks in wide arcs from both sides, so you get pinched, not followed in a line.',
+    radius: 12, hp: 2, speed: 105, damage: 10, score: 10, color: '#ff3df2', fromWave: 1, weight: 3,
   },
   swarm: {
     name: 'Swarmlings',
@@ -83,22 +83,22 @@ export const ENEMIES: Record<EnemyKind, EnemyConfig> = {
   weaver: {
     name: 'Weaver',
     description: 'Snakes towards you in a zig-zag that is hard to predict.',
-    radius: 11, hp: 2, speed: 125, damage: 10, score: 15, color: '#3dff9e', fromWave: 3, weight: 5,
+    radius: 11, hp: 2, speed: 125, damage: 10, score: 15, color: '#3dff9e', fromWave: 1, weight: 5,
   },
   dart: {
     name: 'Lancer',
     description: 'Stops, aims, then charges in a straight line. Watch the red warning beam.',
-    radius: 13, hp: 3, speed: 70, damage: 18, score: 25, color: '#ff8a3d', fromWave: 4, weight: 4,
+    radius: 13, hp: 3, speed: 70, damage: 18, score: 25, color: '#ff8a3d', fromWave: 3, weight: 4,
   },
   tank: {
     name: 'Bulwark',
     description: 'A slow, armoured hexagon that soaks up fire and hits hard.',
-    radius: 26, hp: 14, speed: 52, damage: 25, score: 60, color: '#a35bff', fromWave: 6, weight: 2.5,
+    radius: 26, hp: 14, speed: 52, damage: 25, score: 60, color: '#a35bff', fromWave: 5, weight: 3,
   },
   sniper: {
     name: 'Sentinel',
     description: 'Keeps its distance and fires plasma bolts. Close the gap or keep moving.',
-    radius: 13, hp: 4, speed: 90, damage: 10, score: 40, color: '#ff4d5e', fromWave: 7, weight: 2.5,
+    radius: 13, hp: 4, speed: 90, damage: 10, score: 40, color: '#ff4d5e', fromWave: 6, weight: 3,
   },
   spinner: {
     name: 'Fidget Spinner',
@@ -108,7 +108,17 @@ export const ENEMIES: Record<EnemyKind, EnemyConfig> = {
   orbiter: {
     name: 'Orbiter',
     description: 'Circles you from a distance, tightening its orbit, then dives in for a strike before pulling back.',
-    radius: 11, hp: 3, speed: 150, damage: 12, score: 20, color: '#c8ff3d', fromWave: 2, weight: 4,
+    radius: 11, hp: 3, speed: 150, damage: 12, score: 20, color: '#c8ff3d', fromWave: 1, weight: 4,
+  },
+  splitter: {
+    name: 'Splitter',
+    description: 'A tough core that bursts into a pack of fast swarmlings when destroyed. Shoot it from a distance.',
+    radius: 18, hp: 6, speed: 72, damage: 14, score: 30, color: '#ff9ecb', fromWave: 3, weight: 3,
+  },
+  pulsar: {
+    name: 'Pulsar',
+    description: 'Drifts between positions and fires rotating rings of plasma. Find the gaps and slip through.',
+    radius: 15, hp: 5, speed: 60, damage: 10, score: 45, color: '#d9d4ff', fromWave: 4, weight: 3,
   },
   boss: {
     name: 'The Overseer',

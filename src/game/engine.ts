@@ -315,7 +315,7 @@ export class Game {
     this.canvas.style.height = `${cssH}px`;
 
     const shortCss = Math.min(cssW, cssH);
-    const short = shortCss < 520 ? 520 : ARENA_SHORT_SIDE;
+    const short = shortCss < 520 ? 600 : ARENA_SHORT_SIDE;
     if (cssW >= cssH) {
       this.H = short;
       this.W = (short * cssW) / cssH;
@@ -606,6 +606,11 @@ export class Game {
       e.angle = Math.atan2(e.y - this.player.y, e.x - this.player.x);
       e.aimX = 260;
       e.stateT = rand(3.5, 5.5);
+    } else if (kind === 'pulsar') {
+      const e = this.spawnEnemy('pulsar');
+      e.aimX = rand(this.W * 0.15, this.W * 0.85);
+      e.aimY = rand(this.H * 0.15, this.H * 0.85);
+      e.shootT = rand(1.2, 2.2);
     } else {
       this.spawnEnemy(kind);
     }
@@ -902,6 +907,41 @@ export class Game {
               e.stateT = rand(3.5, 5.5);
               e.angle = Math.atan2(e.y - p.y, e.x - p.x);
               e.aimX = Math.max(220, dist);
+            }
+          }
+          break;
+        }
+        case 'pulsar': {
+          const gx = e.aimX - e.x;
+          const gy = e.aimY - e.y;
+          const gd = Math.hypot(gx, gy) || 1;
+          if (gd < 24) {
+            tx = 0;
+            ty = 0;
+            e.stateT -= dt;
+            if (e.stateT <= 0) {
+              e.aimX = rand(this.W * 0.12, this.W * 0.88);
+              e.aimY = rand(this.H * 0.12, this.H * 0.88);
+              e.stateT = rand(2.5, 4);
+            }
+          } else {
+            tx = (gx / gd) * e.speed;
+            ty = (gy / gd) * e.speed;
+          }
+          steer = 2.5;
+          if (alivePlayer && e.x > 0 && e.y > 0 && e.x < this.W && e.y < this.H) {
+            e.shootT -= dt;
+            if (e.shootT <= 0) {
+              e.shootT = 2.6;
+              const n = 8;
+              const v = 150 * this.diff.enemySpeed;
+              for (let i = 0; i < n; i++) {
+                const a = e.angle + (i / n) * TAU;
+                this.enemyBullets.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 5, life: 5, damage: 10, dead: false });
+              }
+              e.angle += TAU / 16;
+              audio.play('enemyShot');
+              this.rings.push({ x: e.x, y: e.y, r: e.r, maxR: e.r + 30, life: 0.35, maxLife: 0.35, color: e.color, width: 2, dead: false });
             }
           }
           break;
@@ -1243,6 +1283,14 @@ export class Game {
     if (e.dead) return;
     e.dead = true;
     const big = e.kind === 'boss';
+    if (e.kind === 'splitter') {
+      for (let i = 0; i < 3; i++) {
+        const a = rand(0, TAU);
+        const m = this.spawnEnemy('swarm', e.x + Math.cos(a) * 8, e.y + Math.sin(a) * 8);
+        m.vx = Math.cos(a) * 260;
+        m.vy = Math.sin(a) * 260;
+      }
+    }
     this.burst(e.x, e.y, e.color, big ? 90 : e.kind === 'tank' ? 34 : 16, big ? 420 : 240);
     this.rings.push({ x: e.x, y: e.y, r: 0, maxR: e.r * (big ? 6 : 2.6), life: big ? 0.9 : 0.35, maxLife: big ? 0.9 : 0.35, color: e.color, width: big ? 5 : 2, dead: false });
     if (big) {
@@ -1523,17 +1571,17 @@ export class Game {
       case 'drone': {
         ctx.rotate(ang);
         ctx.beginPath();
-        ctx.moveTo(e.r * 1.2, 0);
-        ctx.lineTo(0, e.r * 0.85);
-        ctx.lineTo(-e.r, 0);
-        ctx.lineTo(0, -e.r * 0.85);
-        ctx.closePath();
+        ctx.arc(0, 0, e.r * 0.85, 0, TAU);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = stroke;
         ctx.beginPath();
-        ctx.arc(e.r * 0.2, 0, 3, 0, TAU);
-        ctx.fill();
+        ctx.moveTo(-e.r * 0.2, e.r * 0.8);
+        ctx.lineTo(-e.r * 1.1, e.r * 1.2);
+        ctx.moveTo(-e.r * 0.2, -e.r * 0.8);
+        ctx.lineTo(-e.r * 1.1, -e.r * 1.2);
+        ctx.stroke();
+        ctx.fillStyle = stroke;
+        ctx.fillRect(e.r * 0.05, -e.r * 0.18, e.r * 0.7, e.r * 0.36);
         break;
       }
       case 'swarm': {
@@ -1590,6 +1638,38 @@ export class Game {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+        break;
+      }
+      case 'splitter': {
+        ctx.rotate(e.age * 0.8);
+        this.poly(5, e.r);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = stroke;
+        for (let i = 0; i < 3; i++) {
+          const a = (i / 3) * TAU;
+          ctx.beginPath();
+          ctx.arc(Math.cos(a) * e.r * 0.4, Math.sin(a) * e.r * 0.4, e.r * 0.18, 0, TAU);
+          ctx.fill();
+        }
+        break;
+      }
+      case 'pulsar': {
+        const charge = e.shootT < 0.6 ? 1 - e.shootT / 0.6 : 0;
+        ctx.rotate(e.age * 1.2);
+        ctx.beginPath();
+        for (let i = 0; i < 16; i++) {
+          const rr = i % 2 === 0 ? e.r * (1.15 + charge * 0.3) : e.r * 0.6;
+          const a = (i / 16) * TAU;
+          ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = charge > 0 ? '#ffffff' : stroke;
+        ctx.beginPath();
+        ctx.arc(0, 0, 3 + charge * 4, 0, TAU);
+        ctx.fill();
         break;
       }
       case 'spinner': {

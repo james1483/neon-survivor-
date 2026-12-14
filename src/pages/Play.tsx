@@ -293,6 +293,7 @@ export default function Play() {
         </div>
       </header>
 
+      <div className={`play-body ${showTouch ? 'touch' : ''} ${settings.joystickSide}`}>
       <div className="stage" ref={stageRef}>
         <canvas ref={canvasRef} className="game-canvas" aria-label="Neon Survivor game arena" />
 
@@ -329,15 +330,6 @@ export default function Play() {
           </div>
         )}
 
-        {playing && showTouch && (
-          <TouchControls
-            side={settings.joystickSide}
-            dashReady={hud.dashReady}
-            onMove={(x, y) => gameRef.current?.setJoystick(x, y)}
-            onDash={() => gameRef.current?.dash()}
-          />
-        )}
-
         {error && (
           <div className="overlay">
             <div className="overlay-card">
@@ -355,7 +347,7 @@ export default function Play() {
               <h2 className="overlay-title">Ready, {settings.playerName}?</h2>
               <p className="overlay-text">
                 {showTouch
-                  ? 'Drag on the left of the arena to move. Tap DASH to dodge. Your blaster fires automatically.'
+                  ? 'Use the joystick to move and tap DASH to dodge. Your blaster fires automatically.'
                   : 'Move with WASD or the arrow keys. Space to dash. Esc or P to pause. Your blaster fires automatically.'}
               </p>
               <div className="difficulty-pick" role="radiogroup" aria-label="Difficulty">
@@ -501,6 +493,16 @@ export default function Play() {
             </div>
           </div>
         )}
+      </div>
+      {showTouch && (
+        <TouchControls
+          side={settings.joystickSide}
+          dashReady={hud.dashReady}
+          enabled={playing}
+          onMove={(x, y) => gameRef.current?.setJoystick(x, y)}
+          onDash={() => gameRef.current?.dash()}
+        />
+      )}
       </div>
     </div>
   );
