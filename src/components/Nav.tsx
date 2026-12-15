@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Gamepad2, Home, Menu, Rocket, Settings as SettingsIcon, Trophy, UserRound, X } from 'lucide-react';
 import { href, type Route } from '../lib/router';
 import { Logo } from './Icons';
@@ -16,6 +16,35 @@ const LINKS: { route: Route; label: string; icon: typeof Home }[] = [
 export function Nav({ route }: { route: Route }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  // Close the menu whenever the page changes, however it changed (links, Back button, game buttons).
+  useEffect(() => {
+    const close = () => setOpen(false);
+    window.addEventListener('hashchange', close);
+    return () => window.removeEventListener('hashchange', close);
+  }, []);
+
+  // While open: Escape or a tap outside the header closes it.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        toggleRef.current?.focus();
+      }
+    };
+    const onDown = (e: PointerEvent) => {
+      if (!headerRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onDown);
+    };
+  }, [open]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -25,22 +54,24 @@ export function Nav({ route }: { route: Route }) {
   }, []);
 
   return (
-    <header className={`nav ${scrolled ? 'scrolled' : ''}`}>
+    <header ref={headerRef} className={`nav ${scrolled ? 'scrolled' : ''} ${open ? 'menu-open' : ''}`}>
       <div className="nav-inner container">
         <a href={href('home')} className="brand" aria-label="Neon Survivor home">
           <Logo />
           <span>NEON<b>SURVIVOR</b></span>
         </a>
         <button
+          ref={toggleRef}
           type="button"
           className="nav-toggle"
+          aria-controls="main-menu"
           aria-label={open ? 'Close menu' : 'Open menu'}
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
         >
           {open ? <X size={22} /> : <Menu size={22} />}
         </button>
-        <nav className={`nav-links ${open ? 'open' : ''}`} aria-label="Main">
+        <nav id="main-menu" className={`nav-links ${open ? 'open' : ''}`} aria-label="Main">
           {LINKS.map(({ route: r, label, icon: Icon }) => (
             <a key={r} href={href(r)} className={`nav-link ${route === r ? 'active' : ''} ${r === 'play' ? 'nav-play' : ''}`} aria-current={route === r ? 'page' : undefined} onClick={() => setOpen(false)}>
               <Icon size={17} />
